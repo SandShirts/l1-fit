@@ -128,6 +128,17 @@ function mine(id){const r=R[id];if(!r)return null;const my=S.my[id];if(!my)retur
   S.profile={start:+q.get('w')||248,goal:+q.get('g')||228,heightIn:+q.get('h')||69,age:+q.get('a')||52,startDate:S.profile.startDate||today()};
   if(!S.weights.length)S.weights.push({id:uid(),date:today(),lb:S.profile.start});save();history.replaceState(null,'',location.pathname)})();
 load();
+// add-from-chat link: ?log=[{"k":"unique","d":"YYYY-MM-DD","s":"breakfast","n":"name","c":200,"p":20}, ...]
+let PENDING=null;
+(function(){const q=new URLSearchParams(location.search);if(!q.has('log'))return;try{PENDING=JSON.parse(q.get('log'))}catch(e){}history.replaceState(null,'',location.pathname)})();
+function importPending(){if(!PENDING||!PENDING.length)return false;S.imported=S.imported||[];
+  const items=PENDING.filter(x=>!S.imported.includes(x.k));PENDING=null;
+  if(!items.length){notice('Already added','Those items are already in your log.');return true}
+  const total=items.reduce((a,x)=>a+(+x.c||0),0);
+  const sh=modal(`<h3>Add from Claude</h3><ul class="list">${items.map(x=>`<li><div><div class="t">${esc(x.n)}</div><div class="s">${esc(dateOf(x.d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}${x.s?' · '+esc(x.s):''}</div></div><div class="g">${fmt(x.c)} cal · ${fmt(x.p)} g</div></li>`).join('')}</ul>
+   <p style="font-weight:700">${items.length} item${items.length>1?'s':''}, ${fmt(total)} calories.</p><div class="row"><button class="btn" id="ia" style="flex:1">Add to my log</button><button class="btn o" data-x>Cancel</button></div>`,true);
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='ia'){const ids=[];items.forEach(x=>{const slot=x.s&&!dayLog(x.d).some(l=>l.slot===x.s)?x.s:null;ids.push(addLog({date:x.d,slot,name:x.n,cal:+x.c||0,pro:+x.p||0}));S.imported.push(x.k)});save();CUR=items[0].d;
+    notice('Added',`${items.length} item${items.length>1?'s':''} added (${fmt(total)} cal).`,()=>{ids.forEach(delLog);S.imported=S.imported.filter(k=>!items.some(x=>x.k===k));save()})}else if('x' in b.dataset)close()};return true}
 
 // ---------- targets ----------
 function avgWeight(){const w=[...S.weights].sort((a,b)=>a.date<b.date?-1:1);if(!w.length)return S.profile.start;
@@ -460,7 +471,7 @@ function vSettings(m){head('Settings','Your numbers, reminders and backup');cons
 function motivate(){const k='l1fit-mot';const last=sessionStorage.getItem(k);if(last)return;sessionStorage.setItem(k,'1');
   const L=DATA.msgs.open,q=L[Math.floor(Math.random()*L.length)];const sh=modal(`<div class="lbl">Today's push</div><div class="quote">${esc(q)}</div><button class="btn full" id="mok">Let's go</button>`,true);sh.querySelector('#mok').onclick=close}
 
-render();motivate();
+render();if(!importPending())motivate();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__S=()=>S;
 }
