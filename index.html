@@ -108,7 +108,7 @@ const KEY='l1fit';
 let S;
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){S={}}
   S.profile=S.profile||{start:248,goal:228,heightIn:69,age:52,startDate:today()};
-  S.log=S.log||[];S.weights=S.weights||[];S.workouts=S.workouts||[];S.plan=S.plan||{};S.foods=S.foods||{};S.recent=S.recent||[];S.shop=S.shop||{};}
+  S.log=S.log||[];S.weights=S.weights||[];S.workouts=S.workouts||[];S.plan=S.plan||{};S.foods=S.foods||{};S.recent=S.recent||[];S.shop=S.shop||{};S.my=S.my||{};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function today(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function dateOf(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)}
@@ -118,6 +118,10 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const R=Object.fromEntries(DATA.recipes.map(r=>[r.id,r]));
 const byCat=c=>DATA.recipes.filter(r=>r.cat===c);
 const fmt=n=>Math.round(n).toLocaleString();
+function itemNut(k,g){const u=DATA.units[k];if(u)return[u[1]*g,u[2]*g];const f=DATA.foods[k];return f?[f[1]*g/100,f[2]*g/100]:[0,0]}
+function sumItems(items){return items.reduce((a,[k,g])=>{const [c,p]=itemNut(k,+g||0);a.cal+=c;a.pro+=p;return a},{cal:0,pro:0})}
+function mine(id){const r=R[id];if(!r)return null;const my=S.my[id];if(!my)return{name:r.name,cal:r.cal,pro:r.pro,items:r.ing.map(([k,g])=>[k,g]),custom:false};
+  const t=sumItems(my);return{name:r.name+' (my way)',cal:Math.round(t.cal),pro:Math.round(t.pro),items:my,custom:true}}
 
 // setup from link: ?w=248&g=228&h=69&a=52
 (function(){const q=new URLSearchParams(location.search);if(!q.has('w'))return;load();
@@ -186,6 +190,7 @@ function vToday(m){const d=CUR,p=plan(d),t=totals(d),tg=target(d),left=tg-t.cal,
   const pct=Math.min(100,t.cal/tg*100),pp=Math.min(100,t.pro/PRO*100);
   const wToday=S.weights.find(w=>w.date===d);const hr=new Date().getHours();
   let h=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn o sm" data-a="prev">◀ Prev day</button><button class="btn o sm" data-a="next">Next day ▶</button></div>`;
+  h+=`<button class="btn orange full" data-a="ask" style="margin-bottom:12px">Ask Claude a question</button>`;
   h+=`<section class="card"><div class="score"><div><div class="lbl">${left>=0?'Calories left':'Over by'}</div><div class="big" style="color:${left>=0?'var(--ink)':'var(--red)'}">${fmt(Math.abs(left))}</div>
      <div class="meter ${left<0?'over':''}"><i style="width:${pct}%"></i></div><div class="muted">${fmt(t.cal)} eaten of ${fmt(tg)}${workoutBonus(d)?' (includes +200 workout)':''}</div></div>
      <div><div class="lbl">Protein</div><div class="big">${fmt(t.pro)}<span style="font-size:22px"> g</span></div><div class="meter pro"><i style="width:${pp}%"></i></div><div class="muted">goal ${PRO} g</div></div></div></section>`;
@@ -196,10 +201,10 @@ function vToday(m){const d=CUR,p=plan(d),t=totals(d),tg=target(d),left=tg-t.cal,
     if(slot==='dinner'&&id==='out'&&!ate){h+=`<div class="meal"><div class="slot">${label}</div><div class="nm">Eating out tonight</div><div class="nums">Pick a Smart Order so you know the damage before you order.</div>
       <div class="row"><button class="btn sm" data-a="orders">Smart Orders</button><button class="btn o sm" data-swap="${slot}">Eat at home</button></div></div>`;continue}
     if(ate){h+=`<div class="meal done"><div class="slot">${label}</div><div class="nm">✓ ${esc(ate.name)}</div><div class="nums">${fmt(ate.cal)} cal · ${fmt(ate.pro)} g protein</div>
-      <div class="row">${ate.recipe?`<button class="btn o sm" data-rec="${ate.recipe}">Recipe</button>`:''}<button class="btn orange sm" data-undo="${ate.id}">UNDO</button></div></div>`;continue}
-    const r=R[id];if(!r)continue;
-    h+=`<div class="meal"><div class="slot">${label}</div><div class="nm">${esc(r.name)}</div><div class="nums">${fmt(r.cal)} cal · ${fmt(r.pro)} g protein${r.mins>3?' · '+r.mins+' min':''}</div>
-      <div class="row"><button class="btn sm" data-ate="${slot}">ATE IT</button><button class="btn o sm" data-rec="${r.id}">Recipe</button><button class="btn o sm" data-swap="${slot}">Swap</button></div></div>`}
+      <div class="row"><button class="btn o sm" data-fix="${ate.id}">Edit what I ate</button><button class="btn orange sm" data-undo="${ate.id}">UNDO</button></div></div>`;continue}
+    const r=R[id];if(!r)continue;const v=mine(id);
+    h+=`<div class="meal"><div class="slot">${label}</div><div class="nm">${esc(v.name)}</div><div class="nums">${fmt(v.cal)} cal · ${fmt(v.pro)} g protein${r.mins>3?' · '+r.mins+' min':''}</div>
+      <div class="row"><button class="btn sm" data-ate="${slot}">ATE IT</button><button class="btn orange sm" data-chg="${slot}">I changed it</button><button class="btn o sm" data-rec="${r.id}">Recipe</button><button class="btn o sm" data-swap="${slot}">Swap</button></div></div>`}
   h+=`</section>`;
   const extra=dayLog(d).filter(x=>!x.slot||!slotsFor(p).some(s=>s[0]===x.slot));
   h+=`<section class="card"><div class="bar"><span>Other food today</span><span>${fmt(extra.reduce((s,x)=>s+(+x.cal||0),0))} cal</span></div>
@@ -212,7 +217,10 @@ function vToday(m){const d=CUR,p=plan(d),t=totals(d),tg=target(d),left=tg-t.cal,
   m.onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset;
     if(a.a==='prev'){CUR=addDays(CUR,-1);render()}else if(a.a==='next'){CUR=addDays(CUR,1);render()}
     else if(a.mode){setPlan(d,{mode:a.mode});render()}
-    else if(a.ate){const r=R[p.slots[a.ate]];const id=addLog({date:d,slot:a.ate,name:r.name,cal:r.cal,pro:r.pro,recipe:r.id});render()}
+    else if(a.ate){const v=mine(p.slots[a.ate]);addLog({date:d,slot:a.ate,name:v.name,cal:v.cal,pro:v.pro,recipe:p.slots[a.ate],items:v.items});render()}
+    else if(a.chg)openCustom(d,a.chg,p.slots[a.chg])
+    else if(a.fix){const x=S.log.find(l=>l.id===a.fix);if(x&&x.items)openCustom(d,x.slot,x.recipe,x.id);else openEdit(a.fix)}
+    else if(a.a==='ask')openAsk(d)
     else if(a.undo){delLog(a.undo);render()}
     else if(a.rec)openRecipe(a.rec)
     else if(a.swap)openSwap(d,a.swap)
@@ -231,21 +239,66 @@ function openSwap(d,slot){const cat=catOf[slot];let opts=byCat(cat);
   h+=`</ul><button class="btn o full" data-x style="margin-top:10px">Cancel</button>`;
   const sh=modal(h);sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pick){setPlan(d,{slots:{[slot]:b.dataset.pick}});close();render()}else if('x' in b.dataset)close()}}
 
+// ---------- I changed it: edit ingredients ----------
+const FOODKEYS=Object.keys(DATA.foods).filter(k=>k!=='spice').sort((a,b)=>DATA.foods[a][0].localeCompare(DATA.foods[b][0]));
+function openCustom(d,slot,rid,logId){const r=R[rid];const ex=logId?S.log.find(l=>l.id===logId):null;
+  let items=(ex&&ex.items?ex.items:mine(rid).items).filter(([k])=>k!=='spice').map(([k,g])=>[k,g]);let keep=true;
+  const sh=modal('');
+  const paint=()=>{const t=sumItems(items);
+    sh.innerHTML=`<h3>What did you actually eat?</h3><p class="muted" style="margin-top:0">${esc(r?r.name:'Meal')}: change the amounts, tap ✕ to remove, or add something.</p>
+     <ul class="list">${items.map(([k,g],i)=>{const u=DATA.units[k];return`<li><div style="flex:1"><div class="t">${esc((u||DATA.foods[k])[0])}</div></div>
+       <input type="number" inputmode="decimal" data-i="${i}" value="${g}" style="width:96px;min-height:46px;text-align:right"><span class="g" style="width:46px">${u?u[3]+'s':'g'}</span><button class="btn red sm" data-rm="${i}" aria-label="Remove">✕</button></li>`}).join('')}</ul>
+     <label class="f">Add something</label><div class="row"><select id="nk" style="flex:1"><option value="">Pick a food…</option>${FOODKEYS.map(k=>`<option value="${k}">${esc(DATA.foods[k][0])}</option>`).join('')}</select></div>
+     <div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" id="ng" placeholder="grams" style="flex:1"><button class="btn o" id="nadd">Add</button></div>
+     <div class="card" style="margin-top:12px;background:var(--blue2);border-color:var(--blue)"><div class="lbl">Your meal</div><div class="big" id="tt" style="font-size:34px">${fmt(t.cal)} cal · ${fmt(t.pro)} g</div></div>
+     ${r?`<label class="chk"><input type="checkbox" id="kp" ${keep?'checked':''}><span>Make this my version of ${esc(r.name)} from now on</span></label>`:''}
+     <div class="row" style="margin-top:12px"><button class="btn" id="csave" style="flex:1">Save what I ate</button><button class="btn o" data-x>Cancel</button></div>`;
+    sh.querySelectorAll('[data-i]').forEach(inp=>inp.oninput=()=>{items[+inp.dataset.i][1]=+inp.value||0;const t=sumItems(items);sh.querySelector('#tt').textContent=`${fmt(t.cal)} cal · ${fmt(t.pro)} g`});
+    const kp=sh.querySelector('#kp');if(kp)kp.onchange=()=>keep=kp.checked};
+  paint();
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.rm){items.splice(+b.dataset.rm,1);paint()}
+    else if(b.id==='nadd'){const k=sh.querySelector('#nk').value,g=+sh.querySelector('#ng').value;if(!k||!g){sh.querySelector(!k?'#nk':'#ng').style.borderColor='var(--red)';return}items.push([k,g]);paint()}
+    else if(b.id==='csave'){const t=sumItems(items);const name=(r?r.name:'Meal')+' (my way)';
+      if(r&&keep)S.my[rid]=items.map(x=>[...x]);
+      if(ex){Object.assign(ex,{name,cal:Math.round(t.cal),pro:Math.round(t.pro),items});save()}else addLog({date:d,slot,name,cal:Math.round(t.cal),pro:Math.round(t.pro),recipe:rid,items});
+      notice('Saved',`${esc(name)}: <b>${fmt(t.cal)} cal</b>, ${fmt(t.pro)} g protein.${r&&keep?' This is now your version for next time.':''}`)}
+    else if('x' in b.dataset)close()}}
+
+// ---------- Ask Claude ----------
+function context(d){const p=plan(d),t=totals(d),tg=target(d);
+  const meals=slotsFor(p).map(([k,l])=>{const ate=dayLog(d).find(x=>x.slot===k);if(ate)return`${l}: ATE ${ate.name} (${ate.cal} cal)`;const id=p.slots[k];if(id==='out')return`${l}: eating out (not logged yet)`;const v=mine(id);return v?`${l}: planned ${v.name} (${v.cal} cal)`:''}).filter(Boolean);
+  const extra=dayLog(d).filter(x=>!x.slot).map(x=>`${x.name} (${x.cal} cal)`);
+  return[`I'm following my L1 Fit weight-loss plan (no medication). I'm 52, 5'9", started at ${S.profile.start} lb, goal ${S.profile.goal} lb, current 7-day average ${avgWeight().toFixed(1)} lb.`,
+   `Today's budget: ${tg} calories and ${PRO} g protein. So far: ${fmt(t.cal)} calories, ${fmt(t.pro)} g protein (${fmt(tg-t.cal)} left).`,
+   `Today's meals: ${meals.join('; ')}.`,extra.length?`Other food today: ${extra.join('; ')}.`:'',
+   `Workouts this week: ${weekCount(d)} (goal 3, up to 5). I weigh myself with a gram kitchen scale, so give amounts in grams.`].filter(Boolean).join('\n')}
+function openAsk(d){const sh=modal(`<h3>Ask Claude</h3><p class="muted" style="margin-top:0">Type or speak your question. Claude opens with your numbers for today already filled in.</p>
+   <textarea id="aq" style="font-size:18px" placeholder="e.g. Can I have 3 eggs with peppers and onions instead of this breakfast?"></textarea>
+   <label class="chk"><input type="checkbox" id="ac" checked><span>Include today's numbers and meals</span></label>
+   <div class="row" style="margin-top:12px"><a class="btn orange" id="ago" target="_blank" rel="noopener" style="flex:1;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Ask Claude</a><button class="btn o" data-x>Cancel</button></div>
+   <p class="muted">If the question doesn't show up already typed in Claude, just paste it. The app copies it for you.</p>`);
+  const build=()=>{const q=sh.querySelector('#aq').value.trim();return(sh.querySelector('#ac').checked?context(d)+'\n\nMy question: ':'')+(q||'What should I do next?')};
+  const a=sh.querySelector('#ago');const upd=()=>{a.href='https://claude.ai/new?q='+encodeURIComponent(build())};sh.querySelector('#aq').oninput=upd;sh.querySelector('#ac').onchange=upd;upd();
+  a.onclick=()=>{try{navigator.clipboard.writeText(build())}catch(e){}};
+  sh.querySelector('[data-x]').onclick=close}
+
 // ---------- recipes ----------
 function gtxt(k,g,mult){if(DATA.units[k])return `${g*mult} ${DATA.units[k][3]}${g*mult>1?'s':''}`;return g?`${Math.round(g*mult)} g`:''}
 function iname(k){return(DATA.units[k]||DATA.foods[k])[0]}
-function recipeText(r,mult){const L=[`${r.name}`,`${mult>1?'2 servings':'1 serving'} · about ${fmt(r.cal*mult)} cal · ${fmt(r.pro*mult)} g protein${r.mins>3?' · '+r.mins+' min':''}`,''];
+function recipeText(r,mult){const mt=S.my[r.id]?sumItems(S.my[r.id]):{cal:r.cal,pro:r.pro};const L=[`${r.name}${S.my[r.id]?' (my version)':''}`,`${mult>1?'2 servings':'1 serving'} · about ${fmt(mt.cal*mult)} cal · ${fmt(mt.pro*mult)} g protein${r.mins>3?' · '+r.mins+' min':''}`,''];
   if(r.tools.length){L.push('TOOLS (get these out first):');r.tools.forEach(t=>L.push('- '+t));L.push('')}
-  L.push('INGREDIENTS (weigh in grams):');r.ing.forEach(([k,g,n])=>L.push('- '+[gtxt(k,g,mult),iname(k)].filter(Boolean).join(' ')+(n?` (${n})`:'')));L.push('');
+  const my=S.my[r.id];if(my){L.push('INGREDIENTS (my version, weigh in grams):');my.forEach(([k,g])=>L.push('- '+gtxt(k,g,mult)+' '+iname(k)))}else{L.push('INGREDIENTS (weigh in grams):');r.ing.forEach(([k,g,n])=>L.push('- '+[gtxt(k,g,mult),iname(k)].filter(Boolean).join(' ')+(n?` (${n})`:'')))}L.push('');
   L.push('STEPS:');r.steps.forEach((s,i)=>L.push(`${i+1}. ${s}`));if(r.note&&mult===1)L.push('',r.note);return L.join('\n')}
-function openRecipe(id,mult){mult=mult||1;const r=R[id];
+function openRecipe(id,mult){mult=mult||1;const r=R[id];const my=S.my[id];
   const sh=modal(`<div class="rec"><h3>${esc(r.name)}</h3><div class="muted" style="font-size:17px">${mult>1?'2 servings':'1 serving'} · <b>${fmt(r.cal*mult)} cal</b> · <b>${fmt(r.pro*mult)} g protein</b>${r.mins>3?' · '+r.mins+' min':''}</div>
    <div class="seg" style="margin-top:12px"><button data-m="1" class="${mult===1?'on':''}">For me</button><button data-m="2" class="${mult===2?'on':''}">Cooking for 2</button></div>
    ${r.tools.length?`<h4>Tools (get these out first)</h4><ul>${r.tools.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
    <h4>Ingredients (weigh in grams)</h4><ul>${r.ing.map(([k,g,n])=>`<li><span class="g">${esc(gtxt(k,g,mult))}</span> ${esc(iname(k))}${n?` <span class="muted">(${esc(n)})</span>`:''}</li>`).join('')}</ul>
+   ${my?`<h4>Your version (what you actually eat)</h4><ul>${my.map(([k,g])=>`<li><span class="g">${esc(gtxt(k,g,mult))}</span> ${esc(iname(k))}</li>`).join('')}</ul><p class="muted">${fmt(sumItems(my).cal*mult)} cal · ${fmt(sumItems(my).pro*mult)} g protein. Skip any steps for things you left out.</p><button class="btn red sm" data-orig>Go back to the original</button>`:''}
    <h4>Steps</h4><ol>${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${r.note&&mult===1?`<p class="muted">${esc(r.note)}</p>`:''}
    <div class="row" style="margin-top:14px"><button class="btn orange" data-share style="flex:1">Share recipe</button><button class="btn o" data-x>Close</button></div></div>`);
-  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)openRecipe(id,+b.dataset.m);else if('share' in b.dataset)share(r.name,recipeText(r,mult));else if('x' in b.dataset)close()}}
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)openRecipe(id,+b.dataset.m);else if('orig' in b.dataset){const old=S.my[id];delete S.my[id];save();notice('Back to the original',`${esc(r.name)} is back to the original recipe.`,()=>{S.my[id]=old;save()})}else if('share' in b.dataset)share(r.name,recipeText(r,mult));else if('x' in b.dataset)close()}}
 async function share(title,text){try{if(navigator.share){await navigator.share({title,text});return}}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text);notice('Copied','The text is copied. Paste it into a text message or email.')}catch(e){
    const sh=modal(`<h3>Copy this</h3><textarea readonly>${esc(text)}</textarea><button class="btn full" data-x style="margin-top:10px">Done</button>`);sh.querySelector('[data-x]').onclick=close}}
