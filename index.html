@@ -138,7 +138,7 @@ function importPending(){if(!PENDING||!PENDING.length)return false;S.imported=S.
   const sh=modal(`<h3>Sync from Claude</h3><ul class="list">${items.map(x=>`<li><div><div class="t">${esc(x.n)}</div><div class="s">${esc(dateOf(x.d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}${x.s?' · '+esc({breakfast:'Breakfast',shake:'Lunch shake',lunchsnack:'Lunch snack',snack:'3 PM snack',dinner:'Dinner',evening:'Evening snack',wlunch:'Lunch'}[x.s]||x.s):''}</div></div><div class="g">${x.t==='c'?esc(x.cal)+' cal/day':x.t==='w'?esc(x.lb)+' lb':x.t==='x'?esc(x.m)+' min':fmt(x.c)+' cal · '+fmt(x.p)+' g'}</div></li>`).join('')}</ul>
    <p style="font-weight:700">${items.length} item${items.length>1?'s':''}${total?`, ${fmt(total)} food calories`:''}.</p><div class="row"><button class="btn" id="ia" style="flex:1">Add to my log</button><button class="btn o" data-x>Cancel</button></div>`,true);
   sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='ia'){const undo=[];items.forEach(x=>{
-      if(x.t==='c'){const old=S.profile.cal;S.profile.cal=+x.cal;undo.push(()=>{S.profile.cal=old})}
+      if(x.t==='c'){const old=S.profile.cal,ob=S.profile.noBonus;S.profile.cal=+x.cal;S.profile.noBonus=!!x.nb;undo.push(()=>{S.profile.cal=old;S.profile.noBonus=ob})}
       else if(x.t==='w'){const old=S.weights.find(w=>w.date===x.d);S.weights=S.weights.filter(w=>w.date!==x.d);const r={id:uid(),date:x.d,lb:+x.lb};S.weights.push(r);undo.push(()=>{S.weights=S.weights.filter(w=>w.id!==r.id);if(old)S.weights.push(old)})}
       else if(x.t==='x'){const r={id:uid(),date:x.d,type:x.n||'Workout',min:+x.m||0,note:'from Claude'};S.workouts.push(r);undo.push(()=>{S.workouts=S.workouts.filter(w=>w.id!==r.id)})}
       else{const slot=x.s&&!dayLog(x.d).some(l=>l.slot===x.s)?x.s:null;const id=addLog({date:x.d,slot,name:x.n,cal:+x.c||0,pro:+x.p||0});undo.push(()=>delLog(id))}
@@ -150,7 +150,7 @@ function avgWeight(){const w=[...S.weights].sort((a,b)=>a.date<b.date?-1:1);if(!
   const last=w[w.length-1].date, from=addDays(last,-6);const r=w.filter(x=>x.date>=from);return r.reduce((s,x)=>s+x.lb,0)/r.length}
 function workoutBonus(d){return S.workouts.some(w=>w.date===d&&w.min>=30)?200:0}
 function target(d){const p=S.profile,kg=avgWeight()*0.4536,cm=p.heightIn*2.54;
-  const bmr=10*kg+6.25*cm-5*p.age+5;let t=Math.round((bmr*1.45-750)/10)*10;t=Math.max(1800,Math.min(2100,t));if(p.cal)t=Math.max(1800,+p.cal);return t+workoutBonus(d)}
+  const bmr=10*kg+6.25*cm-5*p.age+5;let t=Math.round((bmr*1.45-750)/10)*10;t=Math.max(1800,Math.min(2100,t));if(p.cal)t=Math.max(1800,+p.cal);return t+(p.noBonus?0:workoutBonus(d))}
 const PRO=150;
 
 // ---------- day plan ----------
@@ -208,7 +208,7 @@ function vToday(m){const d=CUR,p=plan(d),t=totals(d),tg=target(d),left=tg-t.cal,
   let h=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn o sm" data-a="prev">◀ Prev day</button><button class="btn o sm" data-a="next">Next day ▶</button></div>`;
   h+=`<button class="btn orange full" data-a="ask" style="margin-bottom:12px">Ask Claude a question</button>`;
   h+=`<section class="card"><div class="score"><div><div class="lbl">${left>=0?'Calories left':'Over by'}</div><div class="big" style="color:${left>=0?'var(--ink)':'var(--red)'}">${fmt(Math.abs(left))}</div>
-     <div class="meter ${left<0?'over':''}"><i style="width:${pct}%"></i></div><div class="muted">${fmt(t.cal)} eaten of ${fmt(tg)}${workoutBonus(d)?' (includes +200 workout)':''}</div></div>
+     <div class="meter ${left<0?'over':''}"><i style="width:${pct}%"></i></div><div class="muted">${fmt(t.cal)} eaten of ${fmt(tg)}${workoutBonus(d)&&!S.profile.noBonus?' (includes +200 workout)':''}</div></div>
      <div><div class="lbl">Protein</div><div class="big">${fmt(t.pro)}<span style="font-size:22px"> g</span></div><div class="meter pro"><i style="width:${pp}%"></i></div><div class="muted">goal ${PRO} g</div></div></div></section>`;
   if(d===today()&&!wToday&&hr>=19)h+=`<section class="card" style="border-color:var(--orange);background:#fff3e8"><h2>Bedtime weigh-in</h2><div class="row"><button class="btn orange full" data-a="weigh">Log tonight's weight</button></div></section>`;
   if(isWk)h+=`<div class="seg"><button data-mode="breakfast" class="${p.mode==='breakfast'?'on':''}">Breakfast day</button><button data-mode="shake" class="${p.mode==='shake'?'on':''}">Shake day</button></div>`;
@@ -436,7 +436,7 @@ function openWork(d){let type='CrossFit';const sh=modal(`<h3>Log a workout</h3><
    <div class="row" style="margin-top:14px"><button class="btn" id="wsv" style="flex:1">Save workout</button><button class="btn o" data-x>Cancel</button></div>`,true);
   sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t){type=b.dataset.t;sh.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===type))}
    else if(b.id==='wsv'){const min=+sh.querySelector('#wm').value||0,dt=sh.querySelector('#wdt').value||d;const rec={id:uid(),date:dt,type,min,note:sh.querySelector('#wn').value};S.workouts.push(rec);save();
-     notice('Workout saved',`${esc(type)}, ${min} minutes. ${min>=30?'<b>+200 calories</b> added to that day.':''} That's ${weekCount(dt)} this week.`,()=>{S.workouts=S.workouts.filter(w=>w.id!==rec.id);save()})}
+     notice('Workout saved',`${esc(type)}, ${min} minutes. ${min>=30&&!S.profile.noBonus?'<b>+200 calories</b> added to that day.':''} That's ${weekCount(dt)} this week.`,()=>{S.workouts=S.workouts.filter(w=>w.id!==rec.id);save()})}
    else if('x' in b.dataset)close()}}
 function vWork(m){head('Workouts','At least 3 a week · 4–5 is the bonus');const n=weekCount(today());const W=DATA.workouts;
   m.innerHTML=`<section class="card"><div class="bar"><span>This week</span><span>${n} done</span></div><div class="dots">${[0,1,2,3,4].map(i=>`<i class="${i<n?'on':''} ${i>2?'bonus':''}"></i>`).join('')}</div>
