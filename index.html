@@ -135,10 +135,11 @@ function importPending(){if(!PENDING||!PENDING.length)return false;S.imported=S.
   const items=PENDING.filter(x=>!S.imported.includes(x.k));PENDING=null;
   if(!items.length){notice('Already added','Those items are already in your log.');return true}
   const total=items.reduce((a,x)=>a+(x.t?0:(+x.c||0)),0);
-  const sh=modal(`<h3>Sync from Claude</h3><ul class="list">${items.map(x=>`<li><div><div class="t">${esc(x.n)}</div><div class="s">${esc(dateOf(x.d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}${x.s?' · '+esc({breakfast:'Breakfast',shake:'Lunch shake',lunchsnack:'Lunch snack',snack:'3 PM snack',dinner:'Dinner',evening:'Evening snack',wlunch:'Lunch'}[x.s]||x.s):''}</div></div><div class="g">${x.t==='w'?esc(x.lb)+' lb':x.t==='x'?esc(x.m)+' min':fmt(x.c)+' cal · '+fmt(x.p)+' g'}</div></li>`).join('')}</ul>
+  const sh=modal(`<h3>Sync from Claude</h3><ul class="list">${items.map(x=>`<li><div><div class="t">${esc(x.n)}</div><div class="s">${esc(dateOf(x.d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}${x.s?' · '+esc({breakfast:'Breakfast',shake:'Lunch shake',lunchsnack:'Lunch snack',snack:'3 PM snack',dinner:'Dinner',evening:'Evening snack',wlunch:'Lunch'}[x.s]||x.s):''}</div></div><div class="g">${x.t==='c'?esc(x.cal)+' cal/day':x.t==='w'?esc(x.lb)+' lb':x.t==='x'?esc(x.m)+' min':fmt(x.c)+' cal · '+fmt(x.p)+' g'}</div></li>`).join('')}</ul>
    <p style="font-weight:700">${items.length} item${items.length>1?'s':''}${total?`, ${fmt(total)} food calories`:''}.</p><div class="row"><button class="btn" id="ia" style="flex:1">Add to my log</button><button class="btn o" data-x>Cancel</button></div>`,true);
   sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='ia'){const undo=[];items.forEach(x=>{
-      if(x.t==='w'){const old=S.weights.find(w=>w.date===x.d);S.weights=S.weights.filter(w=>w.date!==x.d);const r={id:uid(),date:x.d,lb:+x.lb};S.weights.push(r);undo.push(()=>{S.weights=S.weights.filter(w=>w.id!==r.id);if(old)S.weights.push(old)})}
+      if(x.t==='c'){const old=S.profile.cal;S.profile.cal=+x.cal;undo.push(()=>{S.profile.cal=old})}
+      else if(x.t==='w'){const old=S.weights.find(w=>w.date===x.d);S.weights=S.weights.filter(w=>w.date!==x.d);const r={id:uid(),date:x.d,lb:+x.lb};S.weights.push(r);undo.push(()=>{S.weights=S.weights.filter(w=>w.id!==r.id);if(old)S.weights.push(old)})}
       else if(x.t==='x'){const r={id:uid(),date:x.d,type:x.n||'Workout',min:+x.m||0,note:'from Claude'};S.workouts.push(r);undo.push(()=>{S.workouts=S.workouts.filter(w=>w.id!==r.id)})}
       else{const slot=x.s&&!dayLog(x.d).some(l=>l.slot===x.s)?x.s:null;const id=addLog({date:x.d,slot,name:x.n,cal:+x.c||0,pro:+x.p||0});undo.push(()=>delLog(id))}
       S.imported.push(x.k)});save();CUR=items[items.length-1].d;
@@ -149,7 +150,7 @@ function avgWeight(){const w=[...S.weights].sort((a,b)=>a.date<b.date?-1:1);if(!
   const last=w[w.length-1].date, from=addDays(last,-6);const r=w.filter(x=>x.date>=from);return r.reduce((s,x)=>s+x.lb,0)/r.length}
 function workoutBonus(d){return S.workouts.some(w=>w.date===d&&w.min>=30)?200:0}
 function target(d){const p=S.profile,kg=avgWeight()*0.4536,cm=p.heightIn*2.54;
-  const bmr=10*kg+6.25*cm-5*p.age+5;let t=Math.round((bmr*1.45-750)/10)*10;t=Math.max(1800,Math.min(2100,t));return t+workoutBonus(d)}
+  const bmr=10*kg+6.25*cm-5*p.age+5;let t=Math.round((bmr*1.45-750)/10)*10;t=Math.max(1800,Math.min(2100,t));if(p.cal)t=Math.max(1800,+p.cal);return t+workoutBonus(d)}
 const PRO=150;
 
 // ---------- day plan ----------
@@ -461,12 +462,12 @@ function vSettings(m){head('Settings','Your numbers, reminders and backup');cons
   m.innerHTML=`<button class="btn o sm" data-back style="margin-bottom:12px">◀ Back</button>
    <section class="card"><div class="bar"><span>Your numbers</span></div><div class="score"><div><label class="f">Start weight</label><input type="number" id="s1" value="${p.start}"></div><div><label class="f">Goal weight</label><input type="number" id="s2" value="${p.goal}"></div>
    <div><label class="f">Height (inches)</label><input type="number" id="s3" value="${p.heightIn}"></div><div><label class="f">Age</label><input type="number" id="s4" value="${p.age}"></div></div>
-   <label class="f">Start date</label><input type="date" id="s5" value="${p.startDate}"><button class="btn full" data-save style="margin-top:12px">Save numbers</button></section>
+   <label class="f">Start date</label><input type="date" id="s5" value="${p.startDate}"><label class="f">Daily calories (blank = automatic)</label><input type="number" id="s6" value="${p.cal||''}"><button class="btn full" data-save style="margin-top:12px">Save numbers</button></section>
    <section class="card"><div class="bar"><span>Phone reminders</span></div><p style="margin:0 0 8px;font-weight:600">Reminders come at 7:30 AM, 11 AM, 5 PM and 9 PM through the free <b>ntfy</b> app.</p><p class="muted" style="margin:0">Setup steps are in the chat with Claude.</p></section>
    <section class="card"><div class="bar"><span>Backup</span></div><p class="muted" style="margin-top:0">Your data lives on this phone. Share a backup to yourself (email or Drive) once in a while.</p>
    <div class="row"><button class="btn orange" data-bk style="flex:1">Share backup</button><button class="btn o" data-rs style="flex:1">Restore</button></div></section>`;
   m.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('back' in b.dataset){VIEW=null;render()}
-   else if('save' in b.dataset){Object.assign(S.profile,{start:+m.querySelector('#s1').value||p.start,goal:+m.querySelector('#s2').value||p.goal,heightIn:+m.querySelector('#s3').value||p.heightIn,age:+m.querySelector('#s4').value||p.age,startDate:m.querySelector('#s5').value||p.startDate});save();notice('Saved','Your numbers are updated.')}
+   else if('save' in b.dataset){Object.assign(S.profile,{start:+m.querySelector('#s1').value||p.start,goal:+m.querySelector('#s2').value||p.goal,heightIn:+m.querySelector('#s3').value||p.heightIn,age:+m.querySelector('#s4').value||p.age,startDate:m.querySelector('#s5').value||p.startDate,cal:+m.querySelector('#s6').value||null});save();notice('Saved','Your numbers are updated.')}
    else if('bk' in b.dataset)share('L1 Fit backup '+today(),'L1FIT-BACKUP:'+JSON.stringify(S));
    else if('rs' in b.dataset){const sh=modal(`<h3>Restore backup</h3><p class="muted">Paste the whole backup text.</p><textarea id="rt"></textarea><div class="row" style="margin-top:10px"><button class="btn" id="rgo" style="flex:1">Restore</button><button class="btn o" data-x>Cancel</button></div>`);
      sh.onclick=ev=>{const bb=ev.target.closest('button');if(!bb)return;if(bb.id==='rgo'){try{const t=sh.querySelector('#rt').value.trim().replace(/^L1FIT-BACKUP:/,'');const o=JSON.parse(t);if(!o.profile)throw 0;const old=S;S=o;save();load();notice('Restored','Your backup is loaded.',()=>{S=old;save()})}catch(err){sh.querySelector('#rt').style.borderColor='var(--red)'}}else if('x' in bb.dataset)close()}}}}
