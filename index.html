@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b57d0">
+<title>L1 Fit</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a coach's clipboard: plain, direct, encouraging, big readable numbers
+IDEA: the day's game plan card + a scoreboard (calories left)
+PICTURE: the big "calories left" scoreboard and the day's meal cards
+COLOUR and TYPE: bright blue band, white cards, orange action/UNDO, black text; Figtree
+LAYOUT: one column phone app, fixed bottom tab bar, big 48px touch targets
+*/
+:root{--blue:#0b57d0;--blue2:#e8f0fe;--ink:#111;--ink2:#333;--line:#c9ced6;--bg:#f2f4f7;--card:#fff;--orange:#e65c00;--green:#0a7d36;--greenbg:#e3f5e9;--red:#c5221f;--redbg:#fde8e7;--yellow:#fff4c2}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{background:var(--blue);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 16px}
+.top h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.3px}
+.top .sub{font-size:16px;font-weight:600;opacity:1}
+main{padding:12px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.card h2{margin:0 0 8px;font-size:20px;font-weight:800}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#d7f0ee;color:#000;font-weight:800;font-size:15px;border-radius:8px;padding:6px 10px;margin:-2px 0 10px;text-transform:none}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{font-size:44px;font-weight:800;line-height:1}
+.lbl{font-size:15px;font-weight:700;color:var(--ink2)}
+.meter{height:16px;background:#e2e6ec;border-radius:9px;overflow:hidden;margin-top:6px;border:1px solid #b9c0ca}
+.meter>i{display:block;height:100%;background:var(--blue)}
+.meter.over>i{background:var(--red)}
+.meter.pro>i{background:var(--green)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{min-height:48px;padding:10px 16px;border-radius:12px;border:2px solid var(--blue);background:var(--blue);color:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.btn.o{background:#fff;color:var(--blue)}
+.btn.orange{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.red{background:#fff;border-color:var(--red);color:var(--red)}
+.btn.sm{min-height:42px;padding:6px 12px;font-size:16px}
+.btn.full{width:100%}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--blue);border-radius:12px;overflow:hidden;margin-bottom:12px}
+.seg button{min-height:50px;border:0;background:#fff;color:var(--blue);font-weight:800;font-size:17px}
+.seg button.on{background:var(--blue);color:#fff}
+.meal{border:2px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+.meal.done{background:var(--greenbg);border-color:var(--green)}
+.meal .slot{font-size:14px;font-weight:800;color:var(--blue);text-transform:uppercase;letter-spacing:.3px}
+.meal .nm{font-size:18px;font-weight:800;margin:2px 0}
+.meal .nums{font-size:16px;font-weight:700;color:var(--ink2);margin-bottom:8px}
+.tag{display:inline-block;font-size:14px;font-weight:800;padding:2px 8px;border-radius:7px;background:var(--yellow);color:#000;border:1px solid #d4b200}
+.tag.red{background:var(--redbg);border-color:var(--red);color:var(--red)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e1e4e8}
+.list li:last-child{border-bottom:0}
+.list .t{font-weight:700}
+.list .s{font-size:15px;color:var(--ink2);font-weight:600}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.nav button{border:0;background:none;padding:8px 2px 10px;font-size:13px;font-weight:800;color:#444;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px}
+.nav button svg{width:26px;height:26px}
+.nav button.on{color:var(--blue)}
+.nav .scan{margin-top:-22px}
+.nav .scan span.ic{width:58px;height:58px;border-radius:50%;background:var(--orange);display:grid;place-items:center;color:#fff;border:4px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+input[type=number],input[type=text],input[type=date],select,textarea{width:100%;min-height:50px;border:2px solid #8a93a0;border-radius:10px;padding:10px 12px;background:#fff;font-size:18px}
+textarea{min-height:110px;font-size:14px}
+label.f{display:block;font-weight:800;margin:10px 0 4px;font-size:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 10px;font-size:22px;font-weight:800}
+.center{align-items:center}.center .sheet{border-radius:18px;margin:16px;width:auto}
+.rec h4{margin:16px 0 6px;font-size:17px;font-weight:800;background:#d7f0ee;border-radius:8px;padding:5px 10px}
+.rec ul,.rec ol{margin:0;padding-left:22px}
+.rec li{margin:4px 0}
+.g{font-weight:800;white-space:nowrap}
+.muted{color:var(--ink2);font-size:15px;font-weight:600}
+.fig{position:relative;height:220px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.dots{display:flex;gap:8px;margin:6px 0}
+.dots i{width:30px;height:30px;border-radius:50%;border:3px solid var(--blue);display:inline-block}
+.dots i.on{background:var(--blue)}.dots i.bonus{border-style:dashed}
+video{width:100%;border-radius:12px;background:#000;max-height:50vh;object-fit:cover}
+.stat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat div{background:var(--blue2);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:26px;font-weight:800}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #e6e8eb;font-weight:600}
+.chk input{width:24px;height:24px;flex:none;margin-top:2px}
+.chk.on span{text-decoration:line-through;color:#666}
+.pill{display:inline-block;padding:6px 12px;border:2px solid var(--blue);border-radius:20px;font-weight:800;color:var(--blue);background:#fff;margin:3px 4px 3px 0;min-height:42px}
+.pill.on{background:var(--blue);color:#fff}
+.quote{font-size:22px;font-weight:800;line-height:1.3;margin:6px 0 14px}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="top"><h1 id="ttl">L1 Fit</h1><div class="sub" id="sub"></div></header>
+<main id="main"></main>
+<nav class="nav" id="nav"></nav>
+<div id="modal"></div>
+<script>
+const DATA = {"foods":{"egg":["Eggs, large (about 50 g each)",143,12.6],"egg_white":["Liquid egg whites (carton)",52,10.9],"spinach":["Baby spinach",23,2.9],"mushroom":["Button mushrooms (small)",22,3.1],"onion":["Onion",40,1.1],"pepper":["Bell pepper",26,1.0],"olive_oil":["Olive oil",884,0],"ww_bread":["Whole-wheat bread",252,12.4],"strawberry":["Strawberries",32,0.7],"blueberry":["Blueberries",57,0.7],"yogurt":["Plain nonfat Greek yogurt",59,10.3],"oats":["Old-fashioned oats (dry)",379,13.2],"almonds":["Sliced almonds",579,21.2],"honey":["Honey",304,0.3],"corn_tortilla":["Corn tortillas (6-inch, about 26 g each)",218,5.7],"cheese":["Shredded cheddar or Mexican blend",400,23],"salsa":["Salsa (jar or fresh)",36,1.5],"orange":["Orange or clementines",47,0.9],"potato":["Potatoes (raw)",77,2.0],"sweet_potato":["Sweet potato (raw)",86,1.6],"broccoli":["Broccoli florets",34,2.8],"salmon":["Salmon fillet (raw)",208,20.4],"chicken":["Boneless skinless chicken breast (raw)",120,22.5],"brown_rice":["Brown rice (cooked)",112,2.3],"white_rice":["White rice (cooked)",130,2.7],"black_beans":["Black beans, canned, rinsed",120,7.5],"corn":["Corn kernels (frozen or canned)",86,3.3],"romaine":["Romaine / salad greens",17,1.2],"tomato":["Tomato",18,0.9],"bbq_sauce":["BBQ sauce",172,0.8],"green_beans":["Green beans",31,1.8],"shrimp":["Shrimp, peeled (raw)",85,20.1],"sirloin":["Sirloin steak, trimmed (raw)",150,22],"soy":["Low-sodium soy sauce",53,8],"tilapia":["Tilapia or cod fillet (raw)",96,20.1],"vinaigrette":["Light vinaigrette dressing",140,0],"turkey_ground":["93% lean ground turkey (raw)",150,18.7],"chips":["Tortilla chips",500,7],"kale":["Kale, chopped",35,2.9],"cucumber":["Cucumber",15,0.7],"celery":["Celery",14,0.7],"string_cheese":["String cheese (28 g sticks)",286,25],"apple":["Apple (medium is about 180 g)",52,0.3],"banana":["Banana (medium is about 118 g)",89,1.1],"grapes":["Grapes",69,0.7],"deli_turkey":["Sliced deli turkey breast",100,19],"provolone":["Provolone slice (about 21 g)",351,25.6],"ww_tortilla":["Whole-wheat tortilla, 8-inch (about 45 g)",290,9],"mustard":["Mustard",60,4],"jerky":["Beef jerky",285,39],"popcorn":["Popcorn kernels (to air-pop)",375,11],"pb":["Peanut butter",588,25],"whey":["Whey protein powder (1 scoop is about 31 g)",387,77.4],"almond_milk":["Unsweetened almond milk",15,0.4],"lemon":["Lemon juice",22,0.4],"garlic":["Garlic, minced",149,6.4],"spice":["Seasoning",0,0]},"units":{"premier":["Premier Protein shake (11 oz)",160,30,"shake"]},"recipes":[{"id":"b1","name":"Veggie Egg Scramble + Toast","cat":"breakfast","mins":12,"tools":["Kitchen scale (grams)","10-inch non-stick skillet","Spatula","Cutting board","Chef's knife","Small bowl","Toaster"],"ing":[["egg",200,"4 eggs"],["egg_white",120,""],["spinach",30,""],["mushroom",50,"sliced"],["onion",30,"diced"],["pepper",40,"diced"],["olive_oil",3,"about 1/2 tsp"],["ww_bread",40,"1 slice, toasted"],["strawberry",150,"on the side"],["spice",0,"salt and pepper"]],"steps":["Dice the onion and pepper; slice the mushrooms.","Heat the oil in the skillet over medium heat. Cook onion, pepper and mushrooms 3\u20134 minutes until soft.","Add the spinach and stir 30 seconds until it wilts.","Whisk the eggs and egg whites in the bowl with salt and pepper, pour into the pan and stir gently until just set (2\u20133 minutes).","Serve with the toast and strawberries."],"note":"","cal":564,"pro":47},{"id":"b2","name":"Greek Yogurt Power Bowl (no cook)","cat":"breakfast","mins":3,"tools":["Kitchen scale (grams)","Cereal bowl","Spoon"],"ing":[["yogurt",350,""],["blueberry",120,""],["oats",40,"dry, straight from the canister"],["almonds",15,""],["honey",7,"about 1 tsp"]],"steps":["Put the bowl on the scale and zero it.","Add the yogurt, then zero again before each topping so every weight is exact.","Top with blueberries, oats, almonds and honey."],"note":"","cal":535,"pro":45},{"id":"b3","name":"Breakfast Tacos","cat":"breakfast","mins":10,"tools":["Kitchen scale (grams)","10-inch non-stick skillet","Spatula","Small bowl","Whisk or fork"],"ing":[["egg",100,"2 eggs"],["egg_white",120,""],["corn_tortilla",52,"2 tortillas"],["cheese",28,""],["salsa",60,""],["orange",130,"on the side"]],"steps":["Whisk the eggs and egg whites in the bowl.","Warm the tortillas in the dry skillet 30 seconds per side; set aside.","Spray the pan lightly (or wipe a drop of oil) and scramble the eggs until just set.","Fill the tortillas with eggs, cheese and salsa. Orange on the side."],"note":"","cal":513,"pro":37},{"id":"b4","name":"Eggs + Peppers & Potatoes","cat":"breakfast","mins":18,"tools":["Kitchen scale (grams)","10-inch non-stick skillet with lid","Spatula","Cutting board","Chef's knife","Small bowl"],"ing":[["egg",150,"3 eggs"],["egg_white",100,""],["potato",200,"diced small"],["pepper",40,"diced"],["onion",30,"diced"],["olive_oil",5,"1 tsp"],["spice",0,"salt, pepper, paprika"]],"steps":["Dice the potato into small cubes so they cook fast.","Heat the oil over medium, add potatoes, cover and cook 8 minutes, stirring twice.","Add pepper and onion; cook uncovered 4 more minutes until browned.","Push to one side, pour in the whisked eggs and whites, scramble until set. Season and serve."],"note":"","cal":487,"pro":35},{"id":"ls1","name":"String Cheese + Apple","cat":"lunchsnack","mins":1,"tools":["Kitchen scale (grams)"],"ing":[["string_cheese",28,"1 stick"],["apple",180,"1 medium"]],"steps":["Grab and go."],"note":"","cal":174,"pro":8},{"id":"ls2","name":"Jerky + Celery","cat":"lunchsnack","mins":1,"tools":["Kitchen scale (grams)"],"ing":[["jerky",28,""],["celery",100,"sticks"]],"steps":["Grab and go. Keep a bag of jerky in the car or desk."],"note":"","cal":94,"pro":12},{"id":"ls3","name":"Premier Protein Shake","cat":"lunchsnack","mins":1,"tools":[],"ing":[["premier",1,"shake well, drink cold"]],"steps":["Shake and drink."],"note":"","cal":160,"pro":30},{"id":"sh1","name":"Quick Lunch: Premier Shake + Banana + 2 String Cheese","cat":"shake","mins":1,"tools":["Kitchen scale (grams)"],"ing":[["premier",1,""],["banana",118,"1 medium"],["string_cheese",56,"2 sticks"]],"steps":["Drink the shake cold, eat the banana and cheese. Done in 2 minutes. Keep these in the office fridge."],"note":"","cal":425,"pro":45},{"id":"sh2","name":"Blended Banana\u2013PB Protein Shake","cat":"shake","mins":4,"tools":["Kitchen scale (grams)","Blender","Measuring cup (1 cup)","Glass"],"ing":[["whey",31,"1 scoop, chocolate or vanilla"],["almond_milk",240,"1 cup"],["banana",118,"1 medium"],["pb",16,"1 tablespoon"],["spice",0,"5\u20136 ice cubes"],["apple",180,"1 medium, on the side"]],"steps":["Put the blender jar on the scale and zero it; add each ingredient by weight.","Add ice and blend 30\u201345 seconds until smooth."],"note":"","cal":449,"pro":31},{"id":"s1","name":"Yogurt + Strawberries","cat":"snack","mins":2,"tools":["Kitchen scale (grams)","Bowl","Spoon"],"ing":[["yogurt",200,""],["strawberry",120,""],["honey",10,""]],"steps":["Weigh into a bowl or a to-go container."],"note":"","cal":187,"pro":21},{"id":"s2","name":"2 String Cheese + Apple","cat":"snack","mins":1,"tools":["Kitchen scale (grams)"],"ing":[["string_cheese",56,"2 sticks"],["apple",180,"1 medium"]],"steps":["Grab and go."],"note":"","cal":254,"pro":15},{"id":"s3","name":"Turkey Roll-Ups","cat":"snack","mins":3,"tools":["Kitchen scale (grams)","Cutting board","Knife"],"ing":[["deli_turkey",113,""],["provolone",21,"1 slice, torn in strips"],["mustard",10,""],["cucumber",120,"spears"]],"steps":["Lay out turkey slices, add a strip of cheese and a little mustard, roll up. Cucumber spears on the side."],"note":"","cal":211,"pro":28},{"id":"s4","name":"Jerky + Grapes","cat":"snack","mins":1,"tools":["Kitchen scale (grams)"],"ing":[["jerky",28,""],["grapes",150,""]],"steps":["Grab and go."],"note":"","cal":183,"pro":12},{"id":"s5","name":"Premier Protein Shake","cat":"snack","mins":1,"tools":[],"ing":[["premier",1,""]],"steps":["Shake and drink."],"note":"","cal":160,"pro":30},{"id":"d1","name":"Sheet-Pan Salmon, Sweet Potato & Broccoli","cat":"dinner","mins":35,"tools":["Kitchen scale (grams)","Large rimmed sheet pan","Parchment paper or foil","Cutting board","Chef's knife","Large bowl","Measuring spoons","Spatula"],"ing":[["salmon",250,""],["sweet_potato",300,"cut in 1/2-inch cubes"],["broccoli",200,"florets"],["olive_oil",12,"about 1 tbsp, divided"],["lemon",15,"juice of 1/2 lemon"],["garlic",5,"1 clove"],["spice",0,"salt, pepper, paprika"]],"steps":["Heat the oven to 425\u00b0F. Line the sheet pan.","Toss sweet potato with half the oil and salt; roast 15 minutes.","Toss broccoli with the rest of the oil. Push the potatoes to the side, add broccoli and the salmon (skin down).","Season salmon with garlic, paprika, salt and pepper. Roast 12\u201314 minutes until the salmon flakes.","Squeeze lemon over everything."],"note":"Cooking for two? Double every weight.","cal":963,"pro":62},{"id":"d2","name":"Chicken Burrito Bowl","cat":"dinner","mins":25,"tools":["Kitchen scale (grams)","Large skillet","Tongs","Cutting board","Chef's knife","Small pot or microwave bowl","Can opener","Strainer","Serving bowl"],"ing":[["chicken",250,""],["brown_rice",175,"cooked (microwave pouch is fine)"],["black_beans",100,"rinsed"],["corn",60,""],["romaine",60,"shredded"],["tomato",80,"diced"],["salsa",60,""],["cheese",28,""],["yogurt",40,"in place of sour cream"],["olive_oil",5,"1 tsp"],["spice",0,"chili powder, cumin, garlic powder, salt"]],"steps":["Season the chicken all over with chili powder, cumin, garlic powder and salt.","Heat oil in the skillet over medium-high; cook chicken 5\u20136 minutes per side until 165\u00b0F inside. Rest 5 minutes, then slice.","Warm the rice, beans and corn.","Build the bowl: rice, beans, corn, lettuce, tomato, chicken, then salsa, cheese and a spoon of Greek yogurt."],"note":"Mexican night at home. Cooking for two? Double every weight.","cal":894,"pro":83},{"id":"d3","name":"BBQ Chicken, Potato Wedges & Green Beans","cat":"dinner","mins":40,"tools":["Kitchen scale (grams)","Large rimmed sheet pan","Parchment or foil","Cutting board","Chef's knife","Basting brush","Small pot or skillet","Meat thermometer (optional)"],"ing":[["chicken",280,""],["bbq_sauce",40,"about 2 tbsp"],["potato",400,"cut in wedges"],["olive_oil",12,"about 1 tbsp"],["green_beans",200,"trimmed"],["spice",0,"salt, pepper, garlic powder, smoked paprika"]],"steps":["Heat the oven to 425\u00b0F. Toss wedges with the oil, salt and smoked paprika; spread on the pan and roast 15 minutes.","Season chicken, add to the pan, roast 18\u201320 minutes (165\u00b0F inside).","Brush the BBQ sauce on the chicken for the last 5 minutes.","Meanwhile steam or saut\u00e9 the green beans 5\u20136 minutes with a pinch of salt."],"note":"BBQ craving fix. Weigh the sauce, it adds up fast.","cal":881,"pro":75},{"id":"d4","name":"Shrimp Fajitas","cat":"dinner","mins":20,"tools":["Kitchen scale (grams)","Large skillet or cast-iron pan","Tongs","Cutting board","Chef's knife","Bowl","Clean towel to keep tortillas warm"],"ing":[["shrimp",300,"peeled, tails off"],["pepper",200,"sliced in strips"],["onion",120,"sliced"],["olive_oil",12,"about 1 tbsp, divided"],["corn_tortilla",130,"5 tortillas"],["cheese",28,""],["salsa",60,""],["yogurt",40,"in place of sour cream"],["spice",0,"fajita seasoning or chili powder + cumin + lime"]],"steps":["Toss shrimp with half the oil and the seasoning.","Heat the rest of the oil over high heat. Cook peppers and onions 5\u20136 minutes until charred at the edges; move to a plate.","Cook shrimp 2 minutes per side until pink. Return the veggies and toss.","Warm tortillas in a dry pan. Fill with shrimp and veggies; top with cheese, salsa and Greek yogurt."],"note":"Cooking for two? Double every weight.","cal":902,"pro":82},{"id":"d5","name":"Steak & Veggie Stir-Fry Over Rice","cat":"dinner","mins":25,"tools":["Kitchen scale (grams)","Wok or large skillet","Spatula","Cutting board","Chef's knife","Small bowl","Rice cooker or pot (or microwave rice)"],"ing":[["sirloin",250,"sliced thin across the grain"],["broccoli",150,""],["pepper",100,"sliced"],["mushroom",100,"button, halved"],["onion",60,"sliced"],["soy",20,"about 1 tbsp + 1 tsp"],["garlic",5,"1 clove"],["olive_oil",10,"2 tsp"],["white_rice",250,"cooked"]],"steps":["Slice the steak thin (easier if it sits 15 minutes in the freezer first).","Heat half the oil on high; sear steak 1\u20132 minutes until browned. Remove.","Add the rest of the oil and the vegetables; stir-fry 4\u20135 minutes.","Add garlic, steak and soy sauce; toss 1 minute. Serve over the rice."],"note":"Cooking for two? Double every weight.","cal":929,"pro":73},{"id":"d6","name":"Lemon Tilapia, Rice & Green Beans + Side Salad","cat":"dinner","mins":20,"tools":["Kitchen scale (grams)","Large non-stick skillet","Fish spatula","Small pot or microwave bowl","Salad bowl"],"ing":[["tilapia",300,""],["lemon",15,""],["olive_oil",12,"about 1 tbsp"],["white_rice",250,"cooked"],["green_beans",200,""],["romaine",100,"side salad"],["vinaigrette",20,""],["spice",0,"salt, pepper, garlic powder, paprika"]],"steps":["Pat the fish dry and season both sides.","Heat oil over medium-high; cook fish 3 minutes per side until it flakes. Squeeze lemon on top.","Steam or microwave the green beans 4\u20135 minutes. Warm the rice.","Toss the greens with the dressing."],"note":"Cooking for two? Double every weight.","cal":829,"pro":72},{"id":"d7","name":"Turkey Taco Salad","cat":"dinner","mins":20,"tools":["Kitchen scale (grams)","Large skillet","Wooden spoon","Large salad bowl","Can opener","Strainer","Cutting board","Knife"],"ing":[["turkey_ground",250,""],["romaine",150,"chopped"],["tomato",100,"diced"],["corn",60,""],["black_beans",80,"rinsed"],["cheese",28,""],["salsa",80,"use as the dressing"],["chips",30,"crushed on top"],["yogurt",40,""],["spice",0,"taco seasoning (or chili powder, cumin, garlic, onion powder)"]],"steps":["Brown the turkey over medium-high 6\u20138 minutes, breaking it up. Add seasoning and a splash of water; simmer 2 minutes.","Fill the bowl with lettuce, tomato, corn and beans.","Top with the turkey, cheese, salsa, Greek yogurt and crushed chips."],"note":"Cooking for two? Double every weight.","cal":880,"pro":71},{"id":"e1","name":"Yogurt + Blueberries","cat":"evening","mins":2,"tools":["Kitchen scale (grams)","Bowl","Spoon"],"ing":[["yogurt",170,""],["blueberry",100,""]],"steps":["Weigh into a bowl."],"note":"","cal":157,"pro":18},{"id":"e2","name":"Popcorn + String Cheese","cat":"evening","mins":5,"tools":["Kitchen scale (grams)","Air popper or microwave popcorn bowl","Large bowl"],"ing":[["popcorn",30,"kernels, air-popped"],["string_cheese",28,"1 stick"]],"steps":["Air-pop the kernels (no butter; a spray of oil and salt is fine)."],"note":"","cal":193,"pro":10},{"id":"e3","name":"Apple + Peanut Butter","cat":"evening","mins":2,"tools":["Kitchen scale (grams)","Knife","Cutting board"],"ing":[["apple",180,"sliced"],["pb",16,"1 tablespoon"]],"steps":["Slice the apple; weigh the peanut butter onto the plate."],"note":"","cal":188,"pro":5},{"id":"e4","name":"Frozen Grapes + String Cheese","cat":"evening","mins":1,"tools":["Kitchen scale (grams)","Freezer bag"],"ing":[["grapes",200,"frozen"],["string_cheese",28,"1 stick"]],"steps":["Keep a bag of grapes in the freezer. They eat like candy."],"note":"","cal":218,"pro":8},{"id":"e5","name":"Premier Protein Shake","cat":"evening","mins":1,"tools":[],"ing":[["premier",1,""]],"steps":["Shake and drink."],"note":"","cal":160,"pro":30},{"id":"wl1","name":"Turkey & Cheese Wrap + Apple","cat":"wlunch","mins":5,"tools":["Kitchen scale (grams)","Cutting board","Knife"],"ing":[["ww_tortilla",45,"1 wrap"],["deli_turkey",113,""],["provolone",21,"1 slice"],["romaine",30,""],["tomato",50,"sliced"],["mustard",10,""],["apple",180,"on the side"]],"steps":["Lay the wrap flat; layer turkey, cheese, lettuce, tomato and mustard. Roll tight and cut in half."],"note":"","cal":431,"pro":33},{"id":"wl2","name":"Grilled Chicken Salad","cat":"wlunch","mins":15,"tools":["Kitchen scale (grams)","Skillet or grill pan","Tongs","Salad bowl","Cutting board","Knife"],"ing":[["chicken",170,""],["romaine",120,""],["kale",25,"chopped fine, mixed in"],["cucumber",80,""],["tomato",80,""],["corn",40,""],["cheese",20,""],["vinaigrette",40,""],["olive_oil",3,""]],"steps":["Season and cook the chicken 5\u20136 minutes per side (165\u00b0F); slice.","Toss the greens and veggies with the dressing; top with chicken and cheese."],"note":"","cal":456,"pro":48}],"orders":[{"place":"McDonald's","items":[{"name":"McDouble + small fries + diet soda or unsweetened iced tea","cal":630,"pro":25},{"name":"2 plain hamburgers + small fries + diet drink","cal":730,"pro":27},{"name":"6-piece McNuggets + small fries + 1 sauce","cal":530,"pro":17},{"name":"Breakfast: Egg McMuffin + black coffee","cal":310,"pro":17}],"tip":"Fries: small only (about 230). Medium is about 320, large about 490. Never upsize."},{"place":"Chipotle","items":[{"name":"Chicken bowl: light brown rice, black beans, fajita veggies, tomato salsa, lettuce","cal":465,"pro":43},{"name":"Same bowl + cheese","cal":575,"pro":49}],"tip":"Skip the chips (about 540), queso and sour cream. Bowl, not burrito (the tortilla alone is about 320)."},{"place":"Mexican sit-down","items":[{"name":"Chicken or steak fajitas: 3 tortillas, salsa, skip the sour cream and guac","cal":700,"pro":45},{"name":"2\u20133 grilled chicken or fish tacos on corn tortillas, beans OR rice (not both)","cal":650,"pro":35}],"tip":"One small handful of chips from the basket, then push it away. Estimates; portions vary."},{"place":"BBQ joint","items":[{"name":"Pulled chicken or turkey (about 6 oz) + green beans or coleslaw, sauce on the side","cal":600,"pro":45},{"name":"Brisket, lean cut (about 5 oz) + one veggie side, no cornbread","cal":700,"pro":40},{"name":"Half chicken, skin removed + green beans","cal":550,"pro":55}],"tip":"One side, not two. Skip cornbread and mac & cheese. Estimates; portions vary."},{"place":"Pizza night","items":[{"name":"2 slices thin-crust cheese or veggie (large pie) + big side salad, light dressing","cal":600,"pro":24},{"name":"1 slice regular crust + a grilled chicken salad","cal":650,"pro":40}],"tip":"Eat the salad first. Blot the grease. Estimates; brands vary."},{"place":"French fries rule","items":[{"name":"If fries come with it: small order only, and skip the bun or the extra side","cal":230,"pro":3}],"tip":"You don't have to give up fries. Keep them small and make them the only treat in that meal."}],"shopping":{"Protein shakes (pick one or both)":["Premier Protein 30g shakes, 12-pack (chocolate or vanilla): 160 cal, 30 g protein each. Costco, Target, Walmart, Amazon.","Optimum Nutrition Gold Standard 100% Whey powder, Double Rich Chocolate or Vanilla (about 120 cal, 24 g protein per scoop). For blended shakes.","Unsweetened almond milk (Silk or Almond Breeze, about 30\u201340 cal per cup).","BlenderBottle shaker cup (if you use the powder away from a blender)."],"Proteins":["Eggs, 2 dozen","Liquid egg whites, 32 oz carton","Boneless skinless chicken breast, about 2 lb","Salmon fillets, about 1 lb","Shrimp, peeled, 1 lb bag (frozen is fine)","Sirloin steak, about 1/2 lb","Tilapia or cod, about 1 lb (frozen is fine)","93% lean ground turkey, 1 lb","Sliced deli turkey breast, 1 lb","Beef jerky, 1\u20132 bags"],"Dairy":["Plain nonfat Greek yogurt, 2 large tubs (32 oz)","String cheese, 12-pack","Shredded cheddar or Mexican blend","Provolone slices"],"Produce":["Baby spinach","Romaine / salad greens (2 bags)","Kale (small bag)","Button mushrooms (small)","Bell peppers, 4\u20135","Onions, 2","Tomatoes, 4","Cucumbers, 2","Celery","Broccoli florets (2 bags)","Green beans, 1 lb","Potatoes, 2 lb","Sweet potatoes, 2","Lemons, 2","Garlic","Strawberries","Blueberries (2)","Apples, 6","Bananas, 6","Grapes (freeze half)","Oranges or clementines"],"Pantry":["Whole-wheat bread","Corn tortillas (6-inch)","Whole-wheat tortillas (8-inch)","Brown rice and white rice (microwave pouches are fine)","Old-fashioned oats","Black beans, 2 cans","Corn (frozen or canned)","Salsa","BBQ sauce","Low-sodium soy sauce","Light vinaigrette","Olive oil + cooking spray","Peanut butter","Sliced almonds","Honey","Popcorn kernels","Tortilla chips (small bag)","Taco/fajita seasoning, chili powder, cumin, garlic powder, smoked paprika","Diet iced tea"]},"workouts":{"base":[{"day":"Workout 1","what":"CrossFit class or WOD","detail":"Scale it: rower or bike instead of running, step-ups instead of box jumps, ring rows instead of pull-ups. Aim to finish feeling you had a little left."},{"day":"Workout 2","what":"Swim 30\u201340 minutes (or indoor bike 40 minutes)","detail":"Easy, steady pace you could keep talking at. Swim: rest at the wall as needed. Bike: steady effort, a few 1-minute harder pushes."},{"day":"Workout 3","what":"CrossFit class or WOD","detail":"Same scaling rules. Strength days: pick a weight you can move with good form for every rep."}],"bonus":[{"day":"Bonus 4","what":"Indoor bike or outdoor ride 30\u201345 minutes","detail":"Easy pace. Outdoors when the weather allows."},{"day":"Bonus 5","what":"Swim, walk or a light CrossFit day","detail":"Recovery-paced. A 30\u201345 minute brisk walk counts."}],"rules":["At least 3 workouts every week; 4\u20135 is the bonus.","Workout of 30+ minutes = +200 calories that day (the app adds it when you log it).","Never two hard CrossFit days back-to-back for the first month.","Drink water before, during and after."]},"msgs":{"open":["Every pound you lose is about 4 pounds less on your knees with every step.","You don't need a perfect day. You need a logged day.","Today's choices are next month's weigh-ins.","Discipline is choosing what you want most over what you want now.","Small and steady beats big and quit. Every time.","You argue hard for your clients. Argue for yourself today.","The craving lasts 10 minutes. The result lasts all year.","Hungry is not an emergency. It's a signal, and you're in charge of the answer.","One meal off the plan doesn't ruin anything. Quitting does.","Win the next meal. That's the whole game.","You made a plan. Now you just follow it.","Strong at 52 is a choice you make one day at a time."],"morning":["Good morning. Win today one meal at a time. Breakfast day or shake day?","New day, clean slate. Plan your food before the day plans it for you.","Big day? Eat on plan and you'll have more energy for it, not less.","Today counts. Drink a big glass of water and open L1 Fit.","Is today a workout day? Put it in the calendar like a court date."],"eleven":["11:00 check: this is your weak hour. Shake or snack, not a drive-thru.","Craving lunch? Grab the shake, string cheese or jerky. 2 minutes, done.","The urge to sneak lunch passes in about 10 minutes. Drink water and hold.","You planned for this moment. Stick to the plan.","Hungry at 11? Have your planned lunch snack. That's what it's there for."],"five":["Dinner soon. Weigh your portions, eat slowly, put the fork down between bites.","Don't arrive at dinner starving. Have water now and eat what's on the plan.","One plate. No seconds. Check how many calories you have left in the app.","If you're eating out tonight, open Smart Orders before you order.","Fill half the plate with vegetables first."],"nine":["9:00 check: kitchen's closed except your planned evening snack. Weigh in before bed and log it.","Before bed: step on the scale and log it in L1 Fit. Same time every night.","Night cravings are habit, not hunger. Diet iced tea, then bed. Log your weight.","Proud of today? Log your weight and get some sleep. Sleep helps you lose.","Evening snack only if it's planned. Then weigh in and call it a day."]}};
+</script>
+<script>
+{
+// ---------- storage ----------
+const KEY='l1fit';
+let S;
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){S={}}
+  S.profile=S.profile||{start:248,goal:228,heightIn:69,age:52,startDate:today()};
+  S.log=S.log||[];S.weights=S.weights||[];S.workouts=S.workouts||[];S.plan=S.plan||{};S.foods=S.foods||{};S.recent=S.recent||[];S.shop=S.shop||{};}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function today(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function dateOf(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)}
+function addDays(k,n){const d=dateOf(k);d.setDate(d.getDate()+n);return today(d)}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const R=Object.fromEntries(DATA.recipes.map(r=>[r.id,r]));
+const byCat=c=>DATA.recipes.filter(r=>r.cat===c);
+const fmt=n=>Math.round(n).toLocaleString();
+
+// setup from link: ?w=248&g=228&h=69&a=52
+(function(){const q=new URLSearchParams(location.search);if(!q.has('w'))return;load();
+  S.profile={start:+q.get('w')||248,goal:+q.get('g')||228,heightIn:+q.get('h')||69,age:+q.get('a')||52,startDate:S.profile.startDate||today()};
+  if(!S.weights.length)S.weights.push({id:uid(),date:today(),lb:S.profile.start});save();history.replaceState(null,'',location.pathname)})();
+load();
+
+// ---------- targets ----------
+function avgWeight(){const w=[...S.weights].sort((a,b)=>a.date<b.date?-1:1);if(!w.length)return S.profile.start;
+  const last=w[w.length-1].date, from=addDays(last,-6);const r=w.filter(x=>x.date>=from);return r.reduce((s,x)=>s+x.lb,0)/r.length}
+function workoutBonus(d){return S.workouts.some(w=>w.date===d&&w.min>=30)?200:0}
+function target(d){const p=S.profile,kg=avgWeight()*0.4536,cm=p.heightIn*2.54;
+  const bmr=10*kg+6.25*cm-5*p.age+5;let t=Math.round((bmr*1.45-750)/10)*10;t=Math.max(1800,Math.min(2100,t));return t+workoutBonus(d)}
+const PRO=150;
+
+// ---------- day plan ----------
+const DN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function dayIdx(d){return Math.max(0,Math.round((dateOf(d)-dateOf(S.profile.startDate))/864e5))}
+function pick(list,i){return list[((i%list.length)+list.length)%list.length].id}
+function defaultPlan(d){const wd=dateOf(d).getDay(),i=dayIdx(d),wk=Math.floor(i/7);
+  const weekday=wd>=1&&wd<=4;const P={mode:weekday?'breakfast':'weekend',slots:{}};
+  const dinners={1:['d2','d7'],2:['d1','d6'],3:['d4','d3'],4:['d5','d2'],0:['d3','d7']};
+  P.slots.breakfast=pick(byCat('breakfast'),i);
+  if(weekday){P.slots.shake=pick(byCat('shake'),i);P.slots.lunchsnack=pick(byCat('lunchsnack'),i);
+    P.slots.snack=pick(byCat('snack'),i);P.slots.dinner=dinners[wd][wk%2];P.slots.evening=pick(byCat('evening'),i);}
+  else{P.slots.wlunch=pick(byCat('wlunch'),i);P.slots.dinner=wd===0?dinners[0][wk%2]:'out';P.slots.evening=pick(byCat('evening'),i);}
+  return P}
+function plan(d){const base=defaultPlan(d),o=S.plan[d]||{};return{mode:o.mode||base.mode,slots:Object.assign({},base.slots,o.slots||{})}}
+function setPlan(d,ch){S.plan[d]=S.plan[d]||{};if(ch.mode)S.plan[d].mode=ch.mode;if(ch.slots)S.plan[d].slots=Object.assign(S.plan[d].slots||{},ch.slots);save()}
+function slotsFor(p){if(p.mode==='weekend')return[['breakfast','Breakfast'],['wlunch','Lunch'],['dinner','Dinner'],['evening','Evening snack']];
+  if(p.mode==='shake')return[['shake','Lunch shake (skip breakfast)'],['snack','3 PM snack'],['dinner','Dinner'],['evening','Evening snack']];
+  return[['breakfast','Breakfast'],['lunchsnack','Lunch snack, ONLY if needed'],['snack','3 PM snack'],['dinner','Dinner'],['evening','Evening snack']]}
+const catOf={breakfast:'breakfast',shake:'shake',lunchsnack:'lunchsnack',snack:'snack',dinner:'dinner',evening:'evening',wlunch:'wlunch'};
+function dayLog(d){return S.log.filter(x=>x.date===d)}
+function totals(d){return dayLog(d).reduce((a,x)=>(a.cal+=+x.cal||0,a.pro+=+x.pro||0,a),{cal:0,pro:0})}
+function addLog(e){e.id=uid();e.t=Date.now();S.log.push(e);save();return e.id}
+function delLog(id){S.log=S.log.filter(x=>x.id!==id);save()}
+
+// ---------- UI shell ----------
+let TAB='today', VIEW=null, CUR=today();
+const IC={
+ today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+ scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 9v6M10 9v6M13 9v6M17 9v6"/></svg>',
+ weight:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9a5 5 0 0 1 8 0M12 9l1.5-2"/></svg>',
+ work:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>',
+ more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'};
+function nav(){document.getElementById('nav').innerHTML=[['today','Today'],['weight','Weight'],['scan','Scan'],['work','Workouts'],['more','Recipes & More']]
+  .map(([k,l])=>k==='scan'?`<button class="scan" data-tab="scan"><span class="ic">${IC.scan}</span>${l}</button>`:`<button data-tab="${k}" class="${TAB===k?'on':''}">${IC[k]}${l}</button>`).join('')}
+document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;
+  if(b.dataset.tab==='scan'){openScan();return}TAB=b.dataset.tab;VIEW=null;CUR=today();render();scrollTo(0,0)});
+function head(t,s){document.getElementById('ttl').textContent=t;document.getElementById('sub').textContent=s||''}
+function render(){nav();stopCam();const m=document.getElementById('main');
+  ({today:vToday,weight:vWeight,work:vWork,more:vMore}[TAB])(m)}
+
+// ---------- modal ----------
+function modal(html,center){const el=document.getElementById('modal');el.innerHTML=`<div class="modal ${center?'center':''}"><div class="sheet">${html}</div></div>`;
+  el.firstChild.addEventListener('click',e=>{if(e.target===el.firstChild&&!center)close()});return el.querySelector('.sheet')}
+function close(){stopCam();document.getElementById('modal').innerHTML=''}
+function notice(title,body,undo){const sh=modal(`<h3>${esc(title)}</h3><p style="font-size:18px;font-weight:600">${body}</p><div class="row">${undo?'<button class="btn orange" id="mu">UNDO</button>':''}<button class="btn" id="mo" style="flex:1">OK</button></div>`,true);
+  sh.querySelector('#mo').onclick=()=>{close();render()};if(undo)sh.querySelector('#mu').onclick=()=>{undo();close();render()}}
+
+// ---------- TODAY ----------
+function vToday(m){const d=CUR,p=plan(d),t=totals(d),tg=target(d),left=tg-t.cal,wd=dateOf(d).getDay(),isWk=wd>=1&&wd<=4;
+  const dLabel=d===today()?'Today':(d===addDays(today(),-1)?'Yesterday':(d===addDays(today(),1)?'Tomorrow':''));
+  head(`${DN[wd]}${dLabel?' · '+dLabel:''}`,`${dateOf(d).toLocaleDateString(undefined,{month:'long',day:'numeric'})} · Day ${dayIdx(d)+1} · Goal ${S.profile.goal} lb`);
+  const pct=Math.min(100,t.cal/tg*100),pp=Math.min(100,t.pro/PRO*100);
+  const wToday=S.weights.find(w=>w.date===d);const hr=new Date().getHours();
+  let h=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn o sm" data-a="prev">◀ Prev day</button><button class="btn o sm" data-a="next">Next day ▶</button></div>`;
+  h+=`<section class="card"><div class="score"><div><div class="lbl">${left>=0?'Calories left':'Over by'}</div><div class="big" style="color:${left>=0?'var(--ink)':'var(--red)'}">${fmt(Math.abs(left))}</div>
+     <div class="meter ${left<0?'over':''}"><i style="width:${pct}%"></i></div><div class="muted">${fmt(t.cal)} eaten of ${fmt(tg)}${workoutBonus(d)?' (includes +200 workout)':''}</div></div>
+     <div><div class="lbl">Protein</div><div class="big">${fmt(t.pro)}<span style="font-size:22px"> g</span></div><div class="meter pro"><i style="width:${pp}%"></i></div><div class="muted">goal ${PRO} g</div></div></div></section>`;
+  if(d===today()&&!wToday&&hr>=19)h+=`<section class="card" style="border-color:var(--orange);background:#fff3e8"><h2>Bedtime weigh-in</h2><div class="row"><button class="btn orange full" data-a="weigh">Log tonight's weight</button></div></section>`;
+  if(isWk)h+=`<div class="seg"><button data-mode="breakfast" class="${p.mode==='breakfast'?'on':''}">Breakfast day</button><button data-mode="shake" class="${p.mode==='shake'?'on':''}">Shake day</button></div>`;
+  h+=`<section class="card"><div class="bar"><span>Today's game plan</span><span>${fmt(planCal(p))} cal planned</span></div>`;
+  for(const [slot,label] of slotsFor(p)){const id=p.slots[slot];const ate=dayLog(d).find(x=>x.slot===slot);
+    if(slot==='dinner'&&id==='out'&&!ate){h+=`<div class="meal"><div class="slot">${label}</div><div class="nm">Eating out tonight</div><div class="nums">Pick a Smart Order so you know the damage before you order.</div>
+      <div class="row"><button class="btn sm" data-a="orders">Smart Orders</button><button class="btn o sm" data-swap="${slot}">Eat at home</button></div></div>`;continue}
+    if(ate){h+=`<div class="meal done"><div class="slot">${label}</div><div class="nm">✓ ${esc(ate.name)}</div><div class="nums">${fmt(ate.cal)} cal · ${fmt(ate.pro)} g protein</div>
+      <div class="row">${ate.recipe?`<button class="btn o sm" data-rec="${ate.recipe}">Recipe</button>`:''}<button class="btn orange sm" data-undo="${ate.id}">UNDO</button></div></div>`;continue}
+    const r=R[id];if(!r)continue;
+    h+=`<div class="meal"><div class="slot">${label}</div><div class="nm">${esc(r.name)}</div><div class="nums">${fmt(r.cal)} cal · ${fmt(r.pro)} g protein${r.mins>3?' · '+r.mins+' min':''}</div>
+      <div class="row"><button class="btn sm" data-ate="${slot}">ATE IT</button><button class="btn o sm" data-rec="${r.id}">Recipe</button><button class="btn o sm" data-swap="${slot}">Swap</button></div></div>`}
+  h+=`</section>`;
+  const extra=dayLog(d).filter(x=>!x.slot||!slotsFor(p).some(s=>s[0]===x.slot));
+  h+=`<section class="card"><div class="bar"><span>Other food today</span><span>${fmt(extra.reduce((s,x)=>s+(+x.cal||0),0))} cal</span></div>
+     ${extra.length?`<ul class="list">${extra.map(x=>`<li><div><div class="t">${esc(x.name)}</div><div class="s">${fmt(x.cal)} cal · ${fmt(x.pro)} g protein</div></div><div class="row"><button class="btn o sm" data-edit="${x.id}">Edit</button></div></li>`).join('')}</ul>`:'<p class="muted" style="margin:0 0 8px">Nothing extra. Scan a barcode or add a food.</p>'}
+     <div class="row"><button class="btn sm" data-a="scan">Scan barcode</button><button class="btn o sm" data-a="add">Add food</button></div></section>`;
+  const wk=S.workouts.filter(w=>w.date===d);
+  h+=`<section class="card"><div class="bar"><span>Workout</span><span>${weekCount(d)} of 3 this week</span></div>${wk.length?wk.map(w=>`<div class="t" style="font-weight:800">✓ ${esc(w.type)} · ${w.min} min</div>`).join(''):'<p class="muted" style="margin:0 0 8px">No workout logged for this day.</p>'}
+     <button class="btn o sm" data-a="logwork">Log a workout</button></section>`;
+  m.innerHTML=h;
+  m.onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset;
+    if(a.a==='prev'){CUR=addDays(CUR,-1);render()}else if(a.a==='next'){CUR=addDays(CUR,1);render()}
+    else if(a.mode){setPlan(d,{mode:a.mode});render()}
+    else if(a.ate){const r=R[p.slots[a.ate]];const id=addLog({date:d,slot:a.ate,name:r.name,cal:r.cal,pro:r.pro,recipe:r.id});render()}
+    else if(a.undo){delLog(a.undo);render()}
+    else if(a.rec)openRecipe(a.rec)
+    else if(a.swap)openSwap(d,a.swap)
+    else if(a.a==='orders')openOrders(d)
+    else if(a.a==='scan')openScan()
+    else if(a.a==='add')openAdd(d)
+    else if(a.edit)openEdit(a.edit)
+    else if(a.a==='weigh')openWeigh(d)
+    else if(a.a==='logwork')openWork(d)}}
+function planCal(p){return slotsFor(p).reduce((s,[k])=>{const r=R[p.slots[k]];return s+(r&&k!=='lunchsnack'?r.cal:k==='dinner'&&p.slots[k]==='out'?700:0)},0)}
+function weekCount(d){const dt=dateOf(d),mon=addDays(d,-((dt.getDay()+6)%7));const sun=addDays(mon,6);return new Set(S.workouts.filter(w=>w.date>=mon&&w.date<=sun).map(w=>w.date+w.id)).size}
+
+function openSwap(d,slot){const cat=catOf[slot];let opts=byCat(cat);
+  let h=`<h3>Swap: pick one</h3><ul class="list">`+opts.map(r=>`<li><div><div class="t">${esc(r.name)}</div><div class="s">${fmt(r.cal)} cal · ${fmt(r.pro)} g protein</div></div><button class="btn sm" data-pick="${r.id}">Pick</button></li>`).join('');
+  if(slot==='dinner')h+=`<li><div><div class="t">Eating out (Smart Orders)</div><div class="s">McDonald's, Chipotle, Mexican, BBQ, pizza</div></div><button class="btn sm" data-pick="out">Pick</button></li>`;
+  h+=`</ul><button class="btn o full" data-x style="margin-top:10px">Cancel</button>`;
+  const sh=modal(h);sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pick){setPlan(d,{slots:{[slot]:b.dataset.pick}});close();render()}else if('x' in b.dataset)close()}}
+
+// ---------- recipes ----------
+function gtxt(k,g,mult){if(DATA.units[k])return `${g*mult} ${DATA.units[k][3]}${g*mult>1?'s':''}`;return g?`${Math.round(g*mult)} g`:''}
+function iname(k){return(DATA.units[k]||DATA.foods[k])[0]}
+function recipeText(r,mult){const L=[`${r.name}`,`${mult>1?'2 servings':'1 serving'} · about ${fmt(r.cal*mult)} cal · ${fmt(r.pro*mult)} g protein${r.mins>3?' · '+r.mins+' min':''}`,''];
+  if(r.tools.length){L.push('TOOLS (get these out first):');r.tools.forEach(t=>L.push('- '+t));L.push('')}
+  L.push('INGREDIENTS (weigh in grams):');r.ing.forEach(([k,g,n])=>L.push('- '+[gtxt(k,g,mult),iname(k)].filter(Boolean).join(' ')+(n?` (${n})`:'')));L.push('');
+  L.push('STEPS:');r.steps.forEach((s,i)=>L.push(`${i+1}. ${s}`));if(r.note&&mult===1)L.push('',r.note);return L.join('\n')}
+function openRecipe(id,mult){mult=mult||1;const r=R[id];
+  const sh=modal(`<div class="rec"><h3>${esc(r.name)}</h3><div class="muted" style="font-size:17px">${mult>1?'2 servings':'1 serving'} · <b>${fmt(r.cal*mult)} cal</b> · <b>${fmt(r.pro*mult)} g protein</b>${r.mins>3?' · '+r.mins+' min':''}</div>
+   <div class="seg" style="margin-top:12px"><button data-m="1" class="${mult===1?'on':''}">For me</button><button data-m="2" class="${mult===2?'on':''}">Cooking for 2</button></div>
+   ${r.tools.length?`<h4>Tools (get these out first)</h4><ul>${r.tools.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+   <h4>Ingredients (weigh in grams)</h4><ul>${r.ing.map(([k,g,n])=>`<li><span class="g">${esc(gtxt(k,g,mult))}</span> ${esc(iname(k))}${n?` <span class="muted">(${esc(n)})</span>`:''}</li>`).join('')}</ul>
+   <h4>Steps</h4><ol>${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${r.note&&mult===1?`<p class="muted">${esc(r.note)}</p>`:''}
+   <div class="row" style="margin-top:14px"><button class="btn orange" data-share style="flex:1">Share recipe</button><button class="btn o" data-x>Close</button></div></div>`);
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)openRecipe(id,+b.dataset.m);else if('share' in b.dataset)share(r.name,recipeText(r,mult));else if('x' in b.dataset)close()}}
+async function share(title,text){try{if(navigator.share){await navigator.share({title,text});return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(text);notice('Copied','The text is copied. Paste it into a text message or email.')}catch(e){
+   const sh=modal(`<h3>Copy this</h3><textarea readonly>${esc(text)}</textarea><button class="btn full" data-x style="margin-top:10px">Done</button>`);sh.querySelector('[data-x]').onclick=close}}
+
+// ---------- orders ----------
+function openOrders(d){let h=`<h3>Smart Orders</h3><p class="muted" style="margin-top:0">Tap LOG IT for what you ordered. Numbers are approximate.</p>`;
+  DATA.orders.forEach((o,oi)=>{h+=`<h4 style="margin:14px 0 4px;font-size:18px;font-weight:800;background:#d7f0ee;border-radius:8px;padding:5px 10px">${esc(o.place)}</h4><ul class="list">`+
+    o.items.map((it,ii)=>`<li><div><div class="t">${esc(it.name)}</div><div class="s">≈ ${fmt(it.cal)} cal · ${fmt(it.pro)} g protein</div></div>${d?`<button class="btn sm" data-o="${oi}-${ii}">LOG IT</button>`:''}</li>`).join('')+`</ul><p class="muted" style="margin:4px 0 0"><b>Tip:</b> ${esc(o.tip)}</p>`});
+  h+=`<button class="btn o full" data-x style="margin-top:14px">Close</button>`;const sh=modal(h);
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.o){const [oi,ii]=b.dataset.o.split('-').map(Number);const o=DATA.orders[oi],it=o.items[ii];
+    const slot=d&&plan(d).slots.dinner==='out'&&!dayLog(d).some(x=>x.slot==='dinner')?'dinner':null;
+    const id=addLog({date:d,slot,name:`${o.place}: ${it.name}`,cal:it.cal,pro:it.pro});notice('Logged',`${esc(o.place)}: ${fmt(it.cal)} cal added.`,()=>delLog(id))}else if('x' in b.dataset)close()}}
+
+// ---------- add / edit food ----------
+function openAdd(d,pre){pre=pre||{};const rec=S.recent.slice(0,8);
+  const sh=modal(`<h3>${pre.title||'Add food'}</h3>${pre.info||''}
+   <label class="f">What is it?</label><input type="text" id="fn" value="${esc(pre.name||'')}" placeholder="e.g. Turkey sandwich">
+   <div class="score"><div><label class="f">Calories</label><input type="number" inputmode="decimal" id="fc" value="${pre.cal??''}"></div><div><label class="f">Protein (g)</label><input type="number" inputmode="decimal" id="fp" value="${pre.pro??''}"></div></div>
+   <div class="row" style="margin-top:14px"><button class="btn" id="fa" style="flex:1">Add to ${d===today()?'today':'this day'}</button><button class="btn o" data-x>Cancel</button></div>
+   ${!pre.name&&rec.length?`<h4 style="margin:18px 0 4px">Recent: tap to add again</h4><ul class="list">${rec.map((r,i)=>`<li><div><div class="t">${esc(r.name)}</div><div class="s">${fmt(r.cal)} cal · ${fmt(r.pro)} g</div></div><button class="btn sm" data-r="${i}">Add</button></li>`).join('')}</ul>`:''}`);
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id==='fa'){const name=sh.querySelector('#fn').value.trim()||'Food',cal=+sh.querySelector('#fc').value||0,pro=+sh.querySelector('#fp').value||0;
+      if(!cal){sh.querySelector('#fc').style.borderColor='var(--red)';sh.querySelector('#fc').focus();return}
+      const id=addLog({date:d,name,cal,pro});remember({name,cal,pro});if(pre.code){S.foods[pre.code]=Object.assign(S.foods[pre.code]||{},pre.saveAs||{name,cal,pro,per:'serving'});save()}
+      notice('Added',`${esc(name)}: ${fmt(cal)} cal, ${fmt(pro)} g protein.`,()=>delLog(id))}
+    else if(b.dataset.r){const r=rec[+b.dataset.r];const id=addLog({date:d,name:r.name,cal:r.cal,pro:r.pro});notice('Added',`${esc(r.name)}: ${fmt(r.cal)} cal.`,()=>delLog(id))}
+    else if('x' in b.dataset)close()}}
+function remember(f){S.recent=[f,...S.recent.filter(x=>x.name!==f.name)].slice(0,20);save()}
+function openEdit(id){const x=S.log.find(l=>l.id===id);if(!x)return;
+  const sh=modal(`<h3>Edit food</h3><label class="f">Name</label><input type="text" id="en" value="${esc(x.name)}"><div class="score"><div><label class="f">Calories</label><input type="number" id="ec" value="${x.cal}"></div><div><label class="f">Protein (g)</label><input type="number" id="ep" value="${x.pro}"></div></div>
+   <div class="row" style="margin-top:14px"><button class="btn" id="es" style="flex:1">Save</button><button class="btn red" id="ed">Delete</button><button class="btn o" data-x>Cancel</button></div>`);
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='es'){x.name=sh.querySelector('#en').value;x.cal=+sh.querySelector('#ec').value||0;x.pro=+sh.querySelector('#ep').value||0;save();close();render()}
+   else if(b.id==='ed'){const copy={...x};delLog(id);notice('Deleted',`${esc(copy.name)} removed.`,()=>{S.log.push(copy);save()})}else if('x' in b.dataset)close()}}
+
+// ---------- scanner ----------
+let stream=null,scanTimer=null;
+function stopCam(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+async function openScan(){const d=TAB==='today'?CUR:today();
+  const sh=modal(`<h3>Scan a barcode</h3><video id="vid" playsinline muted></video><p class="muted" id="sm">Point the camera at the barcode. Hold steady.</p>
+   <label class="f">Or type the barcode number</label><div class="row"><input type="text" inputmode="numeric" id="bc" style="flex:1"><button class="btn" id="bl">Look up</button></div>
+   <button class="btn o full" data-x style="margin-top:12px">Cancel</button>`);
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='bl'){const c=sh.querySelector('#bc').value.replace(/\D/g,'');if(c)lookup(c,d)}else if('x' in b.dataset)close()};
+  const msg=t=>{const el=sh.querySelector('#sm');if(el)el.textContent=t};
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});const v=sh.querySelector('#vid');v.srcObject=stream;await v.play();
+    let detect;
+    if('BarcodeDetector' in window){const bd=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});detect=async()=>{const r=await bd.detect(v);return r[0]&&r[0].rawValue}}
+    else{msg('Loading scanner…');await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');const rd=new ZXing.BrowserMultiFormatReader();const cv=document.createElement('canvas');
+      detect=async()=>{cv.width=v.videoWidth;cv.height=v.videoHeight;cv.getContext('2d').drawImage(v,0,0);try{const r=await rd.decodeFromImageUrl(cv.toDataURL('image/jpeg',.8));return r&&r.getText()}catch(e){return null}};msg('Point the camera at the barcode. Hold steady.')}
+    let busy=false;scanTimer=setInterval(async()=>{if(busy||!stream)return;busy=true;try{const c=await detect();if(c){stopCam();navigator.vibrate&&navigator.vibrate(80);lookup(c,d)}}catch(e){}busy=false},350);
+  }catch(e){msg('Camera not available. Type the barcode number below instead.')}}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function lookup(code,d){const saved=S.foods[code];
+  const sh=modal(`<h3>Looking up ${esc(code)}…</h3><p class="muted">Checking the food database.</p>`);
+  let p=null;if(!saved||!saved.cal100&&!saved.cal){try{const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,serving_quantity`);const j=await r.json();if(j.status===1)p=j.product}catch(e){}}
+  let f=saved&&(saved.cal100||saved.cal)?saved:null;
+  if(!f&&p){const n=p.nutriments||{};f={name:[p.brands&&p.brands.split(',')[0],p.product_name].filter(Boolean).join(' ')||'Scanned food',
+     cal100:n['energy-kcal_100g']??(n.energy_100g?n.energy_100g/4.184:null),pro100:n.proteins_100g??0,
+     calS:n['energy-kcal_serving']??null,proS:n.proteins_serving??null,servQ:+p.serving_quantity||null,servTxt:p.serving_size||''};
+     if(f.calS==null&&f.cal100!=null&&f.servQ)f.calS=f.cal100*f.servQ/100,f.proS=f.pro100*f.servQ/100;
+     if(f.cal100==null&&f.calS==null)f=null;else{S.foods[code]=f;save()}}
+  if(!f){openAdd(d,{title:'Not found. Enter it once',info:`<p class="muted">Barcode ${esc(code)} isn't in the database. Copy the calories and protein per serving from the label. Next time you scan it, it fills in automatically.</p>`,code});return}
+  if(f.cal!=null&&f.cal100==null&&f.calS==null){f.calS=f.cal;f.proS=f.pro}
+  const hasS=f.calS!=null,has100=f.cal100!=null;let mode=hasS?'s':'g';
+  const draw=()=>{const qty=+(sh.querySelector('#q')||{}).value||(mode==='s'?1:(f.servQ||100));
+    const cal=mode==='s'?f.calS*qty:f.cal100*qty/100,pro=mode==='s'?(f.proS||0)*qty:(f.pro100||0)*qty/100;return{qty,cal:Math.round(cal),pro:Math.round(pro)}};
+  const paint=()=>{sh.innerHTML=`<h3>${esc(f.name)}</h3>
+     ${hasS?`<p class="muted" style="margin-top:0">1 serving${f.servTxt?' = '+esc(f.servTxt):''}: <b>${fmt(f.calS)} cal</b>, <b>${fmt(f.proS||0)} g protein</b></p>`:''}
+     ${has100?`<p class="muted">Per 100 g: <b>${fmt(f.cal100)} cal</b>, <b>${fmt(f.pro100||0)} g protein</b></p>`:''}
+     ${hasS&&has100?`<div class="seg"><button data-md="s" class="${mode==='s'?'on':''}">By servings</button><button data-md="g" class="${mode==='g'?'on':''}">By grams (scale)</button></div>`:''}
+     <label class="f">${mode==='s'?'How many servings?':'How many grams?'}</label><input type="number" inputmode="decimal" id="q" value="${mode==='s'?1:(f.servQ||100)}" step="${mode==='s'?0.5:5}">
+     <div class="card" style="margin-top:12px;background:var(--blue2);border-color:var(--blue)"><div class="lbl">You're adding</div><div class="big" id="tot" style="font-size:36px"></div></div>
+     <div class="row"><button class="btn" id="ad" style="flex:1">Add to ${d===today()?'today':'this day'}</button><button class="btn o" data-x>Cancel</button></div>`;
+    const upd=()=>{const t=draw();sh.querySelector('#tot').textContent=`${fmt(t.cal)} cal · ${fmt(t.pro)} g protein`};sh.querySelector('#q').oninput=upd;upd()};
+  paint();
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.md){mode=b.dataset.md;paint()}
+    else if(b.id==='ad'){const t=draw();const name=f.name+(mode==='s'?(t.qty!==1?` (${t.qty} servings)`:''):` (${t.qty} g)`);const id=addLog({date:d,name,cal:t.cal,pro:t.pro});remember({name,cal:t.cal,pro:t.pro});
+      notice('Added',`${esc(name)}: ${fmt(t.cal)} cal, ${fmt(t.pro)} g protein.`,()=>delLog(id))}else if('x' in b.dataset)close()}}
+
+// ---------- WEIGHT ----------
+function openWeigh(d){const ex=S.weights.find(w=>w.date===d);
+  const sh=modal(`<h3>Weigh-in</h3><p class="muted" style="margin-top:0">Same time every night, right before bed.</p><label class="f">Date</label><input type="date" id="wd" value="${d}"><label class="f">Weight (lb)</label><input type="number" inputmode="decimal" step="0.1" id="wl" value="${ex?ex.lb:''}" style="font-size:30px;font-weight:800">
+   <div class="row" style="margin-top:14px"><button class="btn" id="ws" style="flex:1">Save weight</button><button class="btn o" data-x>Cancel</button></div>`,true);
+  setTimeout(()=>sh.querySelector('#wl').focus(),50);
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='ws'){const lb=+sh.querySelector('#wl').value,dt=sh.querySelector('#wd').value||d;if(!(lb>60&&lb<600)){sh.querySelector('#wl').style.borderColor='var(--red)';return}
+    const old=S.weights.find(w=>w.date===dt);const prev=old?{...old}:null;S.weights=S.weights.filter(w=>w.date!==dt);const rec={id:uid(),date:dt,lb};S.weights.push(rec);save();
+    const lost=S.profile.start-avgWeight();notice('Weight saved',`${lb} lb on ${dateOf(dt).toLocaleDateString(undefined,{month:'short',day:'numeric'})}. ${lost>0.5?`You're down about <b>${lost.toFixed(1)} lb</b> (7-day average).`:'Keep logging every night; the trend is what counts.'}`,()=>{S.weights=S.weights.filter(w=>w.id!==rec.id);if(prev)S.weights.push(prev);save()})}
+   else if('x' in b.dataset)close()}}
+function vWeight(m){head('Weight','Nightly weigh-in · 7-day average shows the real trend');const p=S.profile,w=[...S.weights].sort((a,b)=>a.date<b.date?-1:1);
+  const avg=avgWeight(),lost=p.start-avg,togo=avg-p.goal;
+  let rate=null;if(w.length>=2){const first=w[0],last=w[w.length-1];const days=(dateOf(last.date)-dateOf(first.date))/864e5;if(days>=10)rate=(first.lb-avg)/days*7}
+  const eta=rate&&rate>0.2?new Date(Date.now()+togo/rate*7*864e5).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}):null;
+  m.innerHTML=`<button class="btn orange full" data-a="weigh" style="margin-bottom:12px;min-height:58px;font-size:19px">Log tonight's weight</button>
+   <section class="card"><div class="stat"><div><span class="lbl">Start</span><b>${p.start} lb</b></div><div><span class="lbl">Now (7-day avg)</span><b>${avg.toFixed(1)} lb</b></div>
+   <div><span class="lbl">Lost</span><b style="color:var(--green)">${Math.max(0,lost).toFixed(1)} lb</b></div><div><span class="lbl">To go</span><b>${Math.max(0,togo).toFixed(1)} lb</b></div></div>
+   <p style="font-weight:700;margin:10px 0 0">${togo<=0?'🎯 Goal reached! Talk to me about your next goal.':eta?`At your pace (${rate.toFixed(1)} lb/week) you hit ${p.goal} around <b>${eta}</b>.`:'Projected goal date shows after 10 days of weigh-ins.'}</p>
+   <p class="muted" style="margin:6px 0 0">Daily calorie budget: <b>${target(today())-workoutBonus(today())}</b> (adjusts down as you lose).</p></section>
+   <section class="card"><div class="bar"><span>Progress chart</span><span>goal ${p.goal} lb</span></div><div class="fig"><svg id="ch"></svg></div><p class="muted" style="margin:6px 0 0">Dots = nightly weigh-ins · blue line = 7-day average · orange = goal</p></section>
+   <section class="card"><div class="bar"><span>All weigh-ins</span><span>tap to edit</span></div><ul class="list">${w.slice().reverse().map(x=>`<li><div><div class="t">${x.lb} lb</div><div class="s">${dateOf(x.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</div></div><div class="row"><button class="btn o sm" data-we="${x.date}">Edit</button><button class="btn red sm" data-wdel="${x.id}">Delete</button></div></li>`).join('')||'<li class="muted">No weigh-ins yet.</li>'}</ul></section>`;
+  m.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a==='weigh')openWeigh(today());else if(b.dataset.we)openWeigh(b.dataset.we);
+    else if(b.dataset.wdel){const x=S.weights.find(v=>v.id===b.dataset.wdel);S.weights=S.weights.filter(v=>v.id!==x.id);save();notice('Deleted',`${x.lb} lb weigh-in removed.`,()=>{S.weights.push(x);save()})}};
+  const svg=m.querySelector('#ch');const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const pad={l:44,r:10,t:10,b:26};
+    const pts=w.length?w:[{date:today(),lb:p.start}];const d0=dateOf(pts[0].date),d1=Math.max(dateOf(pts[pts.length-1].date),d0.getTime()+14*864e5);
+    const lbs=pts.map(x=>x.lb).concat([p.goal]);const lo=Math.floor(Math.min(...lbs)-2),hi=Math.ceil(Math.max(...lbs)+2);
+    const X=dt=>pad.l+(dateOf(dt)-d0)/(d1-d0)*(W-pad.l-pad.r),Y=v=>pad.t+(hi-v)/(hi-lo)*(H-pad.t-pad.b);
+    let s='';const step=Math.max(1,Math.ceil((hi-lo)/5));for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e1e4e8"/><text x="${pad.l-6}" y="${Y(v)+5}" text-anchor="end" font-size="13" font-weight="700" fill="#333">${v}</text>`;
+    s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(p.goal)}" y2="${Y(p.goal)}" stroke="#e65c00" stroke-width="3" stroke-dasharray="7 5"/>`;
+    const av=pts.map((x,i)=>{const from=addDays(x.date,-6);const r=pts.filter(y=>y.date>=from&&y.date<=x.date);return[x.date,r.reduce((a,y)=>a+y.lb,0)/r.length]});
+    if(av.length>1)s+=`<polyline fill="none" stroke="#0b57d0" stroke-width="4" stroke-linejoin="round" points="${av.map(([dt,v])=>X(dt)+','+Y(v)).join(' ')}"/>`;
+    s+=pts.map(x=>`<circle cx="${X(x.date)}" cy="${Y(x.lb)}" r="4.5" fill="#fff" stroke="#111" stroke-width="2"/>`).join('');
+    s+=`<text x="${pad.l}" y="${H-6}" font-size="13" font-weight="700" fill="#333">${d0.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>`;
+    svg.innerHTML=s};
+  const ro=new ResizeObserver(draw);ro.observe(svg);draw()}
+
+// ---------- WORKOUTS ----------
+const WT=['CrossFit','Swim','Bike','Walk','Other'];
+function openWork(d){let type='CrossFit';const sh=modal(`<h3>Log a workout</h3><div id="wt">${WT.map(t=>`<button class="pill ${t===type?'on':''}" data-t="${t}">${t}</button>`).join('')}</div>
+   <label class="f">Minutes</label><input type="number" inputmode="numeric" id="wm" value="45"><label class="f">Date</label><input type="date" id="wdt" value="${d}">
+   <label class="f">Note (optional)</label><input type="text" id="wn" placeholder="e.g. scaled WOD, 20 laps">
+   <div class="row" style="margin-top:14px"><button class="btn" id="wsv" style="flex:1">Save workout</button><button class="btn o" data-x>Cancel</button></div>`,true);
+  sh.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t){type=b.dataset.t;sh.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===type))}
+   else if(b.id==='wsv'){const min=+sh.querySelector('#wm').value||0,dt=sh.querySelector('#wdt').value||d;const rec={id:uid(),date:dt,type,min,note:sh.querySelector('#wn').value};S.workouts.push(rec);save();
+     notice('Workout saved',`${esc(type)}, ${min} minutes. ${min>=30?'<b>+200 calories</b> added to that day.':''} That's ${weekCount(dt)} this week.`,()=>{S.workouts=S.workouts.filter(w=>w.id!==rec.id);save()})}
+   else if('x' in b.dataset)close()}}
+function vWork(m){head('Workouts','At least 3 a week · 4–5 is the bonus');const n=weekCount(today());const W=DATA.workouts;
+  m.innerHTML=`<section class="card"><div class="bar"><span>This week</span><span>${n} done</span></div><div class="dots">${[0,1,2,3,4].map(i=>`<i class="${i<n?'on':''} ${i>2?'bonus':''}"></i>`).join('')}</div>
+   <p style="font-weight:700;margin:4px 0 10px">${n>=5?'All 5. Outstanding week.':n>=3?'Base goal hit. Anything more is bonus.':`${3-n} more to hit this week's base goal.`}</p><button class="btn full" data-a="log">Log a workout</button></section>
+   <section class="card"><div class="bar"><span>Your weekly plan</span><span>3 base + 2 bonus</span></div><ul class="list">${W.base.concat(W.bonus).map(x=>`<li style="display:block"><div class="t">${esc(x.day)}: ${esc(x.what)}</div><div class="s">${esc(x.detail)}</div></li>`).join('')}</ul></section>
+   <section class="card"><div class="bar"><span>Rules</span></div><ul style="margin:0;padding-left:20px;font-weight:600">${W.rules.map(r=>`<li style="margin:4px 0">${esc(r)}</li>`).join('')}</ul></section>
+   <section class="card"><div class="bar"><span>History</span></div><ul class="list">${S.workouts.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,40).map(w=>`<li><div><div class="t">${esc(w.type)} · ${w.min} min</div><div class="s">${dateOf(w.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}${w.note?' · '+esc(w.note):''}</div></div><button class="btn red sm" data-del="${w.id}">Delete</button></li>`).join('')||'<li class="muted">No workouts yet.</li>'}</ul></section>`;
+  m.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a==='log')openWork(today());else if(b.dataset.del){const x=S.workouts.find(w=>w.id===b.dataset.del);S.workouts=S.workouts.filter(w=>w.id!==x.id);save();notice('Deleted',`${esc(x.type)} workout removed.`,()=>{S.workouts.push(x);save()})}}}
+
+// ---------- MORE ----------
+const CATS=[['breakfast','Breakfasts'],['shake','Shake-day lunches'],['lunchsnack','Lunch snacks (only if needed)'],['snack','3 PM snacks'],['dinner','Dinners'],['evening','Evening snacks'],['wlunch','Weekend lunches']];
+function vMore(m){if(VIEW==='shop')return vShop(m);if(VIEW==='settings')return vSettings(m);head('Recipes & More','Everything in grams · tap a recipe to cook or share');
+  m.innerHTML=`<div class="row" style="margin-bottom:12px"><button class="btn" data-v="orders" style="flex:1">Smart Orders</button><button class="btn" data-v="shop" style="flex:1">Shopping list</button></div>
+  ${CATS.map(([c,l])=>`<section class="card"><div class="bar"><span>${l}</span></div><ul class="list">${byCat(c).map(r=>`<li><div><div class="t">${esc(r.name)}</div><div class="s">${fmt(r.cal)} cal · ${fmt(r.pro)} g protein${r.mins>3?' · '+r.mins+' min':''}</div></div><button class="btn o sm" data-rec="${r.id}">Open</button></li>`).join('')}</ul></section>`).join('')}
+  <button class="btn o full" data-v="settings">Settings, reminders & backup</button>`;
+  m.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rec)openRecipe(b.dataset.rec);else if(b.dataset.v==='orders')openOrders(null);else if(b.dataset.v){VIEW=b.dataset.v;render();scrollTo(0,0)}}}
+function vShop(m){head('Shopping list','Check items off as you shop');const sec=DATA.shopping;
+  m.innerHTML=`<div class="row" style="margin-bottom:12px"><button class="btn o sm" data-back>◀ Back</button><button class="btn orange sm" data-share style="flex:1">Share list</button><button class="btn red sm" data-clear>Uncheck all</button></div>`+
+   Object.entries(sec).map(([k,items],si)=>`<section class="card"><div class="bar"><span>${esc(k)}</span></div>${items.map((it,ii)=>{const id=si+'-'+ii;return`<label class="chk ${S.shop[id]?'on':''}"><input type="checkbox" data-c="${id}" ${S.shop[id]?'checked':''}><span>${esc(it)}</span></label>`}).join('')}</section>`).join('');
+  m.onclick=e=>{const b=e.target.closest('button');if(b){if('back' in b.dataset){VIEW=null;render()}else if('share' in b.dataset)share('Shopping list',Object.entries(sec).map(([k,it],si)=>k.toUpperCase()+'\n'+it.filter((x,ii)=>!S.shop[si+'-'+ii]).map(x=>'- '+x).join('\n')).join('\n\n'));else if('clear' in b.dataset){const old={...S.shop};S.shop={};save();notice('Unchecked','All items unchecked.',()=>{S.shop=old;save()})}}};
+  m.onchange=e=>{const c=e.target.dataset.c;if(c){S.shop[c]=e.target.checked;save();e.target.closest('.chk').classList.toggle('on',e.target.checked)}}}
+function vSettings(m){head('Settings','Your numbers, reminders and backup');const p=S.profile;
+  m.innerHTML=`<button class="btn o sm" data-back style="margin-bottom:12px">◀ Back</button>
+   <section class="card"><div class="bar"><span>Your numbers</span></div><div class="score"><div><label class="f">Start weight</label><input type="number" id="s1" value="${p.start}"></div><div><label class="f">Goal weight</label><input type="number" id="s2" value="${p.goal}"></div>
+   <div><label class="f">Height (inches)</label><input type="number" id="s3" value="${p.heightIn}"></div><div><label class="f">Age</label><input type="number" id="s4" value="${p.age}"></div></div>
+   <label class="f">Start date</label><input type="date" id="s5" value="${p.startDate}"><button class="btn full" data-save style="margin-top:12px">Save numbers</button></section>
+   <section class="card"><div class="bar"><span>Phone reminders</span></div><p style="margin:0 0 8px;font-weight:600">Reminders come at 7:30 AM, 11 AM, 5 PM and 9 PM through the free <b>ntfy</b> app.</p><p class="muted" style="margin:0">Setup steps are in the chat with Claude.</p></section>
+   <section class="card"><div class="bar"><span>Backup</span></div><p class="muted" style="margin-top:0">Your data lives on this phone. Share a backup to yourself (email or Drive) once in a while.</p>
+   <div class="row"><button class="btn orange" data-bk style="flex:1">Share backup</button><button class="btn o" data-rs style="flex:1">Restore</button></div></section>`;
+  m.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('back' in b.dataset){VIEW=null;render()}
+   else if('save' in b.dataset){Object.assign(S.profile,{start:+m.querySelector('#s1').value||p.start,goal:+m.querySelector('#s2').value||p.goal,heightIn:+m.querySelector('#s3').value||p.heightIn,age:+m.querySelector('#s4').value||p.age,startDate:m.querySelector('#s5').value||p.startDate});save();notice('Saved','Your numbers are updated.')}
+   else if('bk' in b.dataset)share('L1 Fit backup '+today(),'L1FIT-BACKUP:'+JSON.stringify(S));
+   else if('rs' in b.dataset){const sh=modal(`<h3>Restore backup</h3><p class="muted">Paste the whole backup text.</p><textarea id="rt"></textarea><div class="row" style="margin-top:10px"><button class="btn" id="rgo" style="flex:1">Restore</button><button class="btn o" data-x>Cancel</button></div>`);
+     sh.onclick=ev=>{const bb=ev.target.closest('button');if(!bb)return;if(bb.id==='rgo'){try{const t=sh.querySelector('#rt').value.trim().replace(/^L1FIT-BACKUP:/,'');const o=JSON.parse(t);if(!o.profile)throw 0;const old=S;S=o;save();load();notice('Restored','Your backup is loaded.',()=>{S=old;save()})}catch(err){sh.querySelector('#rt').style.borderColor='var(--red)'}}else if('x' in bb.dataset)close()}}}}
+
+// ---------- motivation on open ----------
+function motivate(){const k='l1fit-mot';const last=sessionStorage.getItem(k);if(last)return;sessionStorage.setItem(k,'1');
+  const L=DATA.msgs.open,q=L[Math.floor(Math.random()*L.length)];const sh=modal(`<div class="lbl">Today's push</div><div class="quote">${esc(q)}</div><button class="btn full" id="mok">Let's go</button>`,true);sh.querySelector('#mok').onclick=close}
+
+render();motivate();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__S=()=>S;
+}
+</script>
+</body>
+</html>
