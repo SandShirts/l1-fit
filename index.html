@@ -472,11 +472,29 @@ function vSettings(m){head('Settings','Your numbers, reminders and backup');cons
    else if('rs' in b.dataset){const sh=modal(`<h3>Restore backup</h3><p class="muted">Paste the whole backup text.</p><textarea id="rt"></textarea><div class="row" style="margin-top:10px"><button class="btn" id="rgo" style="flex:1">Restore</button><button class="btn o" data-x>Cancel</button></div>`);
      sh.onclick=ev=>{const bb=ev.target.closest('button');if(!bb)return;if(bb.id==='rgo'){try{const t=sh.querySelector('#rt').value.trim().replace(/^L1FIT-BACKUP:/,'');const o=JSON.parse(t);if(!o.profile)throw 0;const old=S;S=o;save();load();notice('Restored','Your backup is loaded.',()=>{S=old;save()})}catch(err){sh.querySelector('#rt').style.borderColor='var(--red)'}}else if('x' in bb.dataset)close()}}}}
 
+
+// ---------- auto-sync feed from Claude ----------
+function toast(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0b57d0;color:#fff;font-weight:700;padding:12px 18px;border-radius:12px;z-index:9999;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}
+const FEED='sync/a7476ce696657de85917fc76.json';
+function hsh(x){const t=JSON.stringify(x);let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h.toString(36)}
+function rmFeed(r){if(!r)return;if(r.t==='f')delLog(r.id);else if(r.t==='x')S.workouts=S.workouts.filter(w=>w.id!==r.id);else if(r.t==='w')S.weights=S.weights.filter(w=>w.id!==r.id)}
+async function pullFeed(){let j;try{const r=await fetch(FEED+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(e){return}
+  if(!j||!Array.isArray(j.items)||!j.items.length)return;
+  S.cl=S.cl||{};S.imported=S.imported||[];let n=0;const seen=new Set();
+  j.items.forEach(x=>{seen.add(x.k);const h=hsh(x),old=S.cl[x.k];if(old&&old.h===h)return;if(!old&&S.imported.includes(x.k)){S.cl[x.k]={h,legacy:1};return}
+    if(old)rmFeed(old);let rec={h};
+    if(x.t==='c'){S.profile.cal=+x.cal;S.profile.noBonus=!!x.nb;if(x.sd)S.profile.startDate=x.sd;if(x.start)S.profile.start=+x.start;if(x.goal)S.profile.goal=+x.goal}
+    else if(x.t==='w'){S.weights=S.weights.filter(w=>w.date!==x.d);const r={id:uid(),date:x.d,lb:+x.lb};S.weights.push(r);rec={h,t:'w',id:r.id}}
+    else if(x.t==='x'){const r={id:uid(),date:x.d,type:x.n||'Workout',min:+x.m||0,note:'from Claude'};S.workouts.push(r);rec={h,t:'x',id:r.id}}
+    else{const slot=x.s&&!dayLog(x.d).some(l=>l.slot===x.s)?x.s:null;rec={h,t:'f',id:addLog({date:x.d,slot,name:x.n,cal:+x.c||0,pro:+x.p||0})}}
+    S.cl[x.k]=rec;n++});
+  Object.keys(S.cl).forEach(k=>{if(!seen.has(k)&&!S.cl[k].legacy){rmFeed(S.cl[k]);delete S.cl[k];n++}});
+  if(n){save();render();toast(`Updated from Claude (${n} change${n>1?'s':''})`)}}
 // ---------- motivation on open ----------
 function motivate(){const k='l1fit-mot';const last=sessionStorage.getItem(k);if(last)return;sessionStorage.setItem(k,'1');
   const L=DATA.msgs.open,q=L[Math.floor(Math.random()*L.length)];const sh=modal(`<div class="lbl">Today's push</div><div class="quote">${esc(q)}</div><button class="btn full" id="mok">Let's go</button>`,true);sh.querySelector('#mok').onclick=close}
 
-render();if(!importPending())motivate();
+render();if(!importPending())motivate();pullFeed();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullFeed()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__S=()=>S;
 }
